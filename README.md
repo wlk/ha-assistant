@@ -33,8 +33,10 @@ Open **HA assistant** and fill in the settings window:
 4. In **Shortcuts**, add a shortcut, record its keys, and choose an action and an entity.
 
 The icon in the menu bar shows how the last action went: ✓ done, ! failed, … no answer, so it may or may not
-have run. The menu says what happened. If the icon does not fit into your menu bar, open the app again to get to
-the settings.
+have run. The menu says what happened.
+
+Only one copy of the app runs at a time. Opening it again brings up the settings of the one that is running. That
+also helps if the icon does not fit into your menu bar.
 
 ## Configuration
 

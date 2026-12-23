@@ -6,11 +6,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 readonly WAIT_SECONDS=10
+# Its own identity keeps it apart from an installed copy and from other smoke tests that may be running.
+readonly IDENTIFIER="io.github.wlk.ha-assistant.smoke-$$"
 work="$(mktemp -d)"
 app="$work/HA assistant.app"
 config="$work/config/config.json"
-pid=""
-trap '[[ -z "$pid" ]] || kill "$pid" 2>/dev/null || true; rm -rf "$work"' EXIT
+pids=()
+trap 'pkill -f "$work/" || true; rm -rf "$work"' EXIT
 
 fail() {
     echo "FAILED: $1" >&2
@@ -27,18 +29,40 @@ eventually() {
     done
 }
 
-# Leaves the process ID in "$!". Without "disown", the shell would report the end of the app like an error.
+# Starts a copy of the app, by default the first one with its config file. Leaves the process ID in "$!".
+# Without "disown", the shell would report the end of the app like an error.
 launch() {
     HA_ASSISTANT_MOCK_SERVER="http://127.0.0.1:9" sandbox-exec -f scripts/loopback-only.sb \
-        "$app/Contents/MacOS/HAAssistant" --config "$config" 2>> "$work/app.log" &
+        "${1:-$app}/Contents/MacOS/HAAssistant" --config "${2:-$config}" 2>> "$work/app.log" &
     disown
+    pids+=("$!")
 }
 
 is_gone() { ! kill -0 "$1"; }
 
-# Its own identity keeps it apart from an installed copy that may be running.
+# Prints which of the copies started so far are still running.
+running() {
+    local pid
+    for pid in "${pids[@]}"; do ! kill -0 "$pid" 2>/dev/null || echo "$pid"; done
+}
+
+is_only_one() { [[ "$(running | wc -l)" -eq 1 ]]; }
+
+# Succeeds if a process has this many windows on the screen.
+has_windows() {
+    [[ "$(osascript -l JavaScript - "$1" <<'JS'
+function run([pid]) {
+    ObjC.import("CoreGraphics")
+    const windows = $.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, 0)
+    return ObjC.deepUnwrap(ObjC.castRefToObject(windows))
+        .filter(window => window.kCGWindowOwnerPID == pid && window.kCGWindowLayer == 0).length
+}
+JS
+    )" -eq "$2" ]]
+}
+
 ditto "dist/HA assistant.app" "$app"
-plutil -replace CFBundleIdentifier -string "io.github.wlk.ha-assistant.smoke" "$app/Contents/Info.plist"
+plutil -replace CFBundleIdentifier -string "$IDENTIFIER" "$app/Contents/Info.plist"
 codesign --force --options runtime --sign - "$app"
 codesign --verify --strict "$app" || fail "the signature is not valid"
 
@@ -48,17 +72,29 @@ eventually test -s "$config" || fail "the first launch did not create a config f
 [[ "$(stat -f %Lp "$config")" == 600 ]] || fail "others can read the config file"
 echo "ok: creates a private config file on first launch"
 
-launch
-second=$!
-eventually is_gone "$second" || { kill "$second"; fail "a second copy keeps running"; }
-kill -0 "$pid" || fail "the first copy is gone"
-echo "ok: a second copy quits by itself"
+ditto "$app" "$work/Other place.app"
+launch "$work/Other place.app" "$work/other.json"
+eventually is_only_one || fail "a second copy keeps running"
+[[ "$(running)" == "$pid" ]] || fail "the first copy is gone"
+[[ ! -e "$work/other.json" ]] || fail "the second copy created a config file before it quit"
+echo "ok: another copy quits by itself, wherever it is and whatever config file it uses"
 
+kill -9 "$pid"
+eventually is_gone "$pid" || fail "the app cannot be killed"
+launch
+pid=$!
 sleep 2
-kill -0 "$pid" || fail "the app quit by itself"
-echo "ok: still running, with $(footprint "$pid" | sed -n 's/.*Footprint: \([^(]*[KMG]B\).*/\1/p' | head -1) of memory"
+kill -0 "$pid" || fail "the app does not start again after a crash"
+has_windows "$pid" 0 || fail "the app opens a window although it is set up"
+echo "ok: starts quietly the next time, with $(footprint "$pid" | sed -n 's/.*Footprint: \([^(]*[KMG]B\).*/\1/p' | head -1) of memory"
 
 kill "$pid"
 eventually is_gone "$pid" || fail "the app does not quit"
-pid=""
 echo "ok: quits when asked"
+
+for _ in 1 2 3 4 5; do launch; done
+eventually is_only_one || fail "$(running | wc -l) of five copies started together keep running"
+eventually has_windows "$(running)" 1 || fail "opening the app again does not bring up the settings"
+sleep 1
+is_only_one || fail "the last copy quit by itself"
+echo "ok: one of five copies started together stays, and brings up the settings for the others"

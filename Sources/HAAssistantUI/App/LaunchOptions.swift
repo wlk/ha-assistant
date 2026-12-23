@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where this launch keeps its configuration.
+/// Where this launch keeps its configuration, and which app it is.
 struct LaunchOptions: Equatable {
     let configFile: URL
 
@@ -17,12 +17,17 @@ struct LaunchOptions: Equatable {
         }
     }
 
-    /// Debug builds keep out of the way of the installed app.
-    private static var folderName: String {
-        #if DEBUG
-            "HA assistant (Debug)"
-        #else
-            "HA assistant"
-        #endif
+    /// Tells this app from others. An executable that was started without its bundle counts as the same app.
+    static func identifier(ofBundle identifier: String? = Bundle.main.bundleIdentifier) -> String {
+        identifier ?? defaultIdentifier
     }
+
+    // Debug builds keep out of the way of the installed app.
+    #if DEBUG
+        private static let folderName = "HA assistant (Debug)"
+        private static let defaultIdentifier = "io.github.wlk.ha-assistant.debug"
+    #else
+        private static let folderName = "HA assistant"
+        private static let defaultIdentifier = "io.github.wlk.ha-assistant"
+    #endif
 }

@@ -80,6 +80,13 @@ only writes a line in its log. See step 4 above.
 **A new connection for each request.** Hours can pass between two key presses. A connection kept open that long is
 often dead after sleep, and the first press would fail.
 
+**One copy at a time.** Two would both react to every key press, and a `toggle` would undo itself. The first copy
+claims a name with macOS, which gives it to one process only and frees it when that process ends, even after a
+crash. Every other copy asks the first one to show its settings and quits, before it reads the config file or
+registers a hot key. Looking for the app in the list of running ones is not enough: copies that start at the same
+moment see each other, and all of them quit. `LSMultipleInstancesProhibited` in `Info.plist` would also lock out
+other users who are logged in on the same Mac.
+
 **Redirects are refused.** Following one could hand the token to another host.
 
 **An address needs `http://` or `https://`.** Adding `http://` silently could send the token unencrypted.
@@ -114,16 +121,17 @@ Three independent layers keep a real home out of reach:
    too, and blocks name lookups. Tests, the smoke test, and `make dev` run inside. So does mutation testing, which
    breaks the code on purpose, possibly including the first layer.
 
-Debug builds have their own config folder and bundle identifier, so they do not touch the installed app.
+Debug builds have their own config folder and bundle identifier, so they do not touch the installed app and can run
+next to it.
 
 ## Testing
 
 | Level | What it covers |
 | --- | --- |
 | Unit | Parsing, validation, engine, client with a stubbed transport, menu, settings panes, key events. |
-| Integration | Real files, file events, and HTTP against the mock server. Real hot key registration with macOS. |
+| Integration | Real files, file events, and HTTP against the mock server. Real hot key registration with macOS. Two copies claiming the same name. |
 | End to end | The whole app from config file to mock server. Only the physical key press is simulated. |
-| Smoke | The finished bundle: starts, creates a private config file, runs only once, quits. |
+| Smoke | The finished bundle: starts, creates a private config file, quits. Runs only once, even if several copies start together or one crashes. |
 | Mutation | [Muter](https://github.com/muter-mutation-testing/muter) changes `HAAssistantCore`; a test should fail for each change. |
 
 `scripts/test.sh` insists on the summary at the end of every test run. Swift Package Manager takes a test process
