@@ -14,6 +14,8 @@ struct ServerAddressTests {
             ("http://192.168.1.5:8123/config", "http://192.168.1.5:8123"),
             ("HTTPS://HA.Example.com", "https://ha.example.com"),
             ("http://[fd00::5]:8123", "http://[fd00::5]:8123"),
+            ("http://küche.local:8123", "http://xn--kche-0ra.local:8123"),
+            ("http://ha.local:8123/lovelace/küche oben", "http://ha.local:8123"),
         ])
     func normalizes(text: String, origin: String) throws {
         #expect(try ServerAddress(parsing: text).origin == origin)

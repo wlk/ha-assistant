@@ -10,7 +10,7 @@ public struct ServerAddress: Equatable, Sendable {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
             // Without a scheme the address is refused. Guessing http could send the token unencrypted.
-            let components = URLComponents(string: trimmed, encodingInvalidCharacters: false),
+            let components = URLComponents(string: trimmed),
             let scheme = components.scheme?.lowercased(), ["http", "https"].contains(scheme),
             let host = components.encodedHost?.lowercased(), !host.isEmpty,
             components.user == nil, components.password == nil
