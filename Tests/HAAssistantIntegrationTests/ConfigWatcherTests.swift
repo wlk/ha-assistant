@@ -45,6 +45,28 @@ struct ConfigWatcherTests {
         #expect(await eventually { changes.value > seen })
     }
 
+    @Test("notices when the whole folder is replaced, and later edits in the new one")
+    func noticesReplacedFolder() async throws {
+        let (current, other) = (folder.file("current"), folder.file("other"))
+        for place in [current, other] {
+            try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+            try Data("{}".utf8).write(to: place.appending(path: "config.json"))
+        }
+        let watcher = try watch(current.appending(path: "config.json"))
+        defer { watcher.stop() }
+        // Events of the setup above may still arrive.
+        try await Task.sleep(for: .seconds(1))
+        var seen = changes.value
+        try FileManager.default.moveItem(at: current, to: folder.file("old"))
+        try FileManager.default.moveItem(at: other, to: current)
+        #expect(await eventually { changes.value > seen })
+
+        try await Task.sleep(for: .seconds(1))
+        seen = changes.value
+        try Data(#"{"version":1}"#.utf8).write(to: current.appending(path: "config.json"))
+        #expect(await eventually { changes.value > seen })
+    }
+
     @Test("follows a symbolic link to the real file")
     func followsSymlink() async throws {
         let elsewhere = try TemporaryDirectory()

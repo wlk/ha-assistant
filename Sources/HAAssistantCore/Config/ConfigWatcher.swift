@@ -26,7 +26,9 @@ public final class ConfigWatcher {
         var context = FSEventStreamContext()
         context.info = Unmanaged.passUnretained(self).toOpaque()
         let folders = Set([fileURL, target].map { $0.deletingLastPathComponent().path })
-        let flags = kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes
+        let flags =
+            kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes
+            | kFSEventStreamCreateFlagWatchRoot
         guard
             let stream = FSEventStreamCreate(
                 nil, handleFileEvents, &context, Array(folders) as CFArray,
@@ -50,10 +52,12 @@ public final class ConfigWatcher {
         stop()
     }
 
-    /// Streams cover whole folder trees. Only the config file is of interest.
+    /// Streams cover whole folder trees. Only the config file is of interest, and its folder: if that is moved
+    /// or replaced, macOS does not mention the files in it.
     fileprivate func handle(_ paths: [String]) {
         let changed = Set(paths.map { ($0 as NSString).lastPathComponent })
-        guard !changed.isDisjoint(with: [fileURL.lastPathComponent, target.lastPathComponent]) else { return }
+        let relevant = [fileURL, target].flatMap { [$0, $0.deletingLastPathComponent()] }.map(\.lastPathComponent)
+        guard !changed.isDisjoint(with: relevant) else { return }
         followLink()
         onChange()
     }
