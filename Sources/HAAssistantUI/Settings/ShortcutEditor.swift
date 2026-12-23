@@ -31,6 +31,8 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
     private var problem: ShortcutProblem?
     private var status: String?
     private var catalog = Catalog(actions: [], entities: [])
+    /// Its own one, because the window's outlives the text that the data field held before.
+    private let dataUndoManager = UndoManager()
     private var textFields: [NSTextField] { [nameField, actionField, entityField] }
 
     override func loadView() {
@@ -99,7 +101,7 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
         if !nameField.isBeingEdited { nameField.stringValue = shown.name }
         if !actionField.isBeingEdited { actionField.stringValue = shown.action }
         if !entityField.isBeingEdited { entityField.stringValue = shown.entityIDs.joined(separator: ", ") }
-        if !isEditingData, dataError == nil { dataView.string = JSONValue.format(shown.data) }
+        if !isEditingData, dataError == nil { replaceDataText(with: shown.data) }
         recorder.keys = shown.keys
 
         for control in textFields + [recorder] { control.isEnabled = shortcut != nil }
@@ -131,10 +133,21 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
     func discardInput() {
         recorder.stop()
         for field in textFields { field.abortEditing() }
-        dataView.string = JSONValue.format(shortcut?.data ?? [:])
+        replaceDataText(with: shortcut?.data ?? [:])
+        // Another shortcut may follow, possibly with the same text.
+        dataUndoManager.removeAllActions()
         dataError = nil
         if isEditingData { dataView.window?.makeFirstResponder(nil) }
         showStatus()
+    }
+
+    /// Forgets the undo steps of the old text. Applied to the new one, they would raise an exception or mix
+    /// the data of two shortcuts.
+    private func replaceDataText(with data: [String: JSONValue]) {
+        let text = JSONValue.format(data)
+        guard text != dataView.string else { return }
+        dataView.string = text
+        dataUndoManager.removeAllActions()
     }
 
     func offer(_ catalog: Catalog) {
@@ -182,6 +195,10 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
         guard changed != shortcut else { return }
         shortcut = changed
         onChange(changed)
+    }
+
+    func undoManager(for view: NSTextView) -> UndoManager? {
+        dataUndoManager
     }
 
     func textDidEndEditing(_ notification: Notification) {

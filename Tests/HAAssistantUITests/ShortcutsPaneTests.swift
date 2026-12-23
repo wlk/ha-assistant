@@ -266,6 +266,36 @@ struct ShortcutsPaneTests {
         #expect(pane.editor.dataError == nil)
     }
 
+    @Test("undo takes back typed data, but never reaches into another shortcut")
+    func undoStaysWithShortcut() throws {
+        let data = pane.editor.dataView
+        window.makeFirstResponder(data)
+        data.insertText(#"{"a": 1}"#, replacementRange: NSRange(location: 0, length: 0))
+        #expect(data.undoManager?.canUndo == true)
+
+        pane.select(1)
+        window.makeFirstResponder(data)
+        // Undoing here would raise an exception, because the text it refers to is gone.
+        #expect(data.undoManager?.canUndo == false)
+        #expect(fixture.saved?.shortcuts.map(\.data) == [["a": .integer(1)], [:]])
+
+        data.insertText("typed", replacementRange: NSRange(location: 0, length: 0))
+        data.undoManager?.undo()
+        #expect(data.string.isEmpty)
+    }
+
+    @Test("undo does not carry over to a shortcut with the same data")
+    func undoWithSameData() {
+        let data = pane.editor.dataView
+        window.makeFirstResponder(data)
+        data.insertText(" ", replacementRange: NSRange(location: 0, length: 0))
+        data.insertText("", replacementRange: NSRange(location: 0, length: 1))
+        #expect(data.undoManager?.canUndo == true)
+        pane.select(1)
+        window.makeFirstResponder(data)
+        #expect(data.undoManager?.canUndo == false)
+    }
+
     @Test("data is typed as is, without typographic quotes")
     func plainQuotes() {
         #expect(!pane.editor.dataView.isAutomaticQuoteSubstitutionEnabled)
