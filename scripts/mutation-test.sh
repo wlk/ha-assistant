@@ -24,7 +24,9 @@ swift build --package-path "$source" --configuration release --product muter --f
 muter="$(swift build --package-path "$source" --configuration release --show-bin-path)/muter"
 
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# Muter gives up on a test run that hangs. It cannot end the processes behind it, because it looks for them with
+# "ps", which does not run in the sandbox.
+trap 'pkill -f "$work/" || true; rm -rf "$work"' EXIT
 mkdir -p "$work/project" "$root/.build"
 cp -R Package.swift README.md Sources Tests muter.conf.yml "$work/project/"
 cd "$work/project"
