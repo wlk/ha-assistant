@@ -9,14 +9,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private let model: AppModel
     private let openSettings: () -> Void
-    private let alert: () -> Void
+    private let onFailure: (HomeAssistantError, Shortcut) -> Void
     private var indicator: OutcomeIndicator
     private var revert: Task<Void, Never>?
 
-    init(model: AppModel, openSettings: @escaping () -> Void, alert: @escaping () -> Void = { NSSound.beep() }) {
+    /// - Parameter onFailure: called once for every action that failed or got no answer.
+    init(
+        model: AppModel, openSettings: @escaping () -> Void,
+        onFailure: @escaping (HomeAssistantError, Shortcut) -> Void
+    ) {
         self.model = model
         self.openSettings = openSettings
-        self.alert = alert
+        self.onFailure = onFailure
         self.indicator = OutcomeIndicator(lastSeen: model.lastOutcome)
         super.init()
 
@@ -53,8 +57,9 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func refresh() {
         let updated = indicator.updated(with: model.lastOutcome)
-        // The icon may be out of sight, behind a full-screen app or the camera housing.
-        if updated != indicator, updated.icon != .done { alert() }
+        if updated != indicator, let outcome = model.lastOutcome, let error = outcome.error {
+            onFailure(error, outcome.shortcut)
+        }
         indicator = updated
 
         let icon = model.configError == nil ? indicator.icon : .attention

@@ -38,6 +38,10 @@ have run. The menu says what happened.
 Only one copy of the app runs at a time. Opening it again brings up the settings of the one that is running. That
 also helps if the icon does not fit into your menu bar.
 
+If an action fails, you also hear the alert sound, and a notification says why. Click it to open the settings.
+macOS asks for your permission the first time that happens. You can change your mind later in System Settings under
+Notifications.
+
 ## Configuration
 
 The settings window edits `~/Library/Application Support/HA assistant/config.json`. You can edit the file

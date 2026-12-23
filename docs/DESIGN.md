@@ -30,7 +30,7 @@ flowchart LR
 | Target | Contents |
 | --- | --- |
 | `HAAssistantCore` | Everything that decides something: configuration, key parsing, validation, shortcut engine, client. No AppKit. |
-| `HAAssistantUI` | Menu bar item, settings window, and the code that touches Carbon and `SMAppService`. |
+| `HAAssistantUI` | Menu bar item, settings window, notifications, and the code that touches Carbon and `SMAppService`. |
 | `HAAssistant` | The executable. One line. |
 | `MockHomeAssistant` | A stand-in server on the loopback interface, for tests and `make dev`. Not part of the app. |
 
@@ -45,7 +45,8 @@ applied. Menu, icon, and settings observe the model and redraw from it.
 3. `HomeAssistantClient` sends `POST /api/services/<domain>/<action>` with the access token, once.
 4. If Home Assistant reports that nothing changed, the client looks up the named entities, to tell "was already
    on" from "does not exist".
-5. The result becomes the icon in the menu bar and a line in the menu. A failure also makes the alert sound.
+5. The result becomes the icon in the menu bar and a line in the menu. A failure also makes the alert sound and
+   shows a notification with the reason.
 
 ## Decisions
 
@@ -76,6 +77,12 @@ connection that never opened, where it is certain that nothing ran.
 
 **Success is checked.** Home Assistant answers with status 200 even when an entity is missing or unavailable, and
 only writes a line in its log. See step 4 above.
+
+**Failures are notifications, successes are not.** In a full-screen app the icon is out of sight, and a sound alone
+does not say what went wrong. macOS asks for permission when the first action fails, so nobody is asked who never
+sees a failure. Without permission, the sound and the icon still work. A new failure replaces the one before. There
+is no setting for this in the config file, because macOS has its own for every app. A notification can show up on a
+locked screen, so it leaves out addresses, which may contain a password. The menu shows them.
 
 **A new connection for each request.** Hours can pass between two key presses. A connection kept open that long is
 often dead after sleep, and the first press would fail.
@@ -140,8 +147,9 @@ that ends early for a success, and AppKit can end one by stopping the run loop.
 GitHub Actions runs all of this for every pull request, on one machine with macOS 27. The actions are pinned to
 commits, and Dependabot proposes updates.
 
-What still needs a person: a physical key press while another app is in front, the permission prompt for the local
-network, and a look at the menu bar icon.
+What still needs a person: a physical key press while another app is in front, the permission prompts for the local
+network and for notifications, and a look at the menu bar icon. To see a notification, run `make dev` and press the
+shortcut for the garage, which always fails. macOS refuses notifications from apps in a temporary folder.
 
 ## Possible next steps
 

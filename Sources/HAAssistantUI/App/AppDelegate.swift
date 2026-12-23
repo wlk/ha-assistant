@@ -31,13 +31,23 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         instance = SingleInstance(name: LaunchOptions.identifier()) { [weak self] in self?.showSettings() }
-        if instance == nil { NSApp.terminate(nil) } else { launch() }
+        if instance == nil { NSApp.terminate(nil) } else { launch(notifications: FailureNotifier.systemCenter) }
     }
 
-    func launch() {
-        NSApp.mainMenu = MainMenu.make { [weak self] in self?.showSettings() }
+    /// - Parameters:
+    ///   - notifications: where to show failures, or nil for sound and icon only.
+    ///   - alert: the sound for failures. Unlike notifications, it needs no permission.
+    func launch(
+        notifications: (any NotificationCenterConnecting)?, alert: @escaping () -> Void = { NSSound.beep() }
+    ) {
+        let openSettings: () -> Void = { [weak self] in self?.showSettings() }
+        NSApp.mainMenu = MainMenu.make(openSettings: openSettings)
         let start = model.start()
-        statusItem = StatusItemController(model: model) { [weak self] in self?.showSettings() }
+        let notifier = notifications.map { FailureNotifier(center: $0, onClick: openSettings) }
+        statusItem = StatusItemController(model: model, openSettings: openSettings) { error, shortcut in
+            alert()
+            notifier?.show(error, of: shortcut)
+        }
         watcher = ConfigWatcher(fileURL: model.configFileURL) { [weak self] in self?.model.reload() }
         if watcher == nil { Log.app.error("Changes to the config file will not be noticed.") }
         if start == .firstRun { showSettings() }
