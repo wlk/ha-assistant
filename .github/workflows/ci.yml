@@ -14,33 +14,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The oldest and the newest macOS that GitHub offers. There are few machines with the newest, and GitHub gives up
-  # after waiting 15 minutes for one. So only one job asks for it.
+  # GitHub has few machines with macOS 27, and gives up after waiting 15 minutes for one. So only this job asks for it.
   test:
-    name: Test on ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: macOS 15
-            runner: macos-15
-            # The default Xcode of this image is too old for the package.
-            xcode: /Applications/Xcode_26.3.app
-          - name: macOS 27
-            runner: xcode-27
-            xcode: /Applications/Xcode.app
-            # Once is enough, and other versions of swift-format may disagree.
-            lint: true
-    runs-on: ${{ matrix.runner }}
+    name: Test on macOS 27
+    runs-on: xcode-27
     timeout-minutes: 20
-    env:
-      DEVELOPER_DIR: ${{ matrix.xcode }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: matrix.lint
-        run: make lint
+      - run: make lint
       - run: make coverage
       - run: make smoke
 

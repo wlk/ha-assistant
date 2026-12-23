@@ -14,7 +14,8 @@ keyboard shortcuts. Press ⌃⌥L in any app, and the desk lamp goes on.
 
 ## Install
 
-You need macOS 14 or later and Apple's command line tools (`xcode-select --install`). Xcode is not needed.
+You need macOS 27 and Apple's command line tools (`xcode-select --install`). Xcode is not needed. The app may also
+work on older versions, down to macOS 14, but nobody tests that.
 
 ```sh
 git clone https://github.com/wlk/ha-assistant.git
