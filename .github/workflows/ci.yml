@@ -14,11 +14,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # GitHub has few machines with macOS 27, and gives up after waiting 15 minutes for one. So only this job asks for it.
-  test:
-    name: Test on macOS 27
+  # Everything on one machine. GitHub has few Macs, and gives up on a job that has waited 15 minutes for one.
+  checks:
+    name: Checks on macOS 27
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,15 +26,6 @@ jobs:
       - run: make lint
       - run: make coverage
       - run: make smoke
-
-  mutation:
-    name: Mutation testing
-    runs-on: macos-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
       # Muter is built from source, at the commit named in the script and with the compiler of this image.
       - id: swift
         run: echo "version=$(swift --version 2>/dev/null | shasum | cut -c 1-12)" >> "$GITHUB_OUTPUT"

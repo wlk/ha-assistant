@@ -129,8 +129,8 @@ Debug builds have their own config folder and bundle identifier, so they do not 
 `scripts/test.sh` insists on the summary at the end of every test run. Swift Package Manager takes a test process
 that ends early for a success, and AppKit can end one by stopping the run loop.
 
-GitHub Actions runs all of this for every pull request, mutation testing on whatever macOS is easy to get, and the
-rest on macOS 27. The actions are pinned to commits, and Dependabot proposes updates.
+GitHub Actions runs all of this for every pull request, on one machine with macOS 27. The actions are pinned to
+commits, and Dependabot proposes updates.
 
 What still needs a person: a physical key press while another app is in front, the permission prompt for the local
 network, and a look at the menu bar icon.
