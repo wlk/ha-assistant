@@ -4,11 +4,19 @@ import HAAssistantCore
 /// The settings window. Created when opened and released when closed, so it costs nothing in between.
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private let tabs = NSTabViewController()
+    private let model: AppModel
     private let shortcutsPane: ShortcutsPane
+    private let confirmLoss: (ConfigError?) -> Bool
     private let onClose: () -> Void
 
-    init(model: AppModel, shortcutsPane: ShortcutsPane? = nil, onClose: @escaping () -> Void) {
-        self.shortcutsPane = shortcutsPane ?? ShortcutsPane(model: model)
+    /// - Parameter confirmLoss: asks whether edits that cannot be saved may be thrown away.
+    init(
+        model: AppModel, shortcutsPane: ShortcutsPane, confirmLoss: @escaping (ConfigError?) -> Bool,
+        onClose: @escaping () -> Void
+    ) {
+        self.model = model
+        self.confirmLoss = confirmLoss
+        self.shortcutsPane = shortcutsPane
         self.onClose = onClose
         tabs.tabStyle = .toolbar
         let panes: [(NSViewController, String)] = [
@@ -47,9 +55,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     /// - Returns: false if the user wants to go on editing.
     func finishEditing() -> Bool {
         window?.makeFirstResponder(nil)
-        guard !shortcutsPane.finishEditing() else { return true }
-        tabs.selectedTabViewItemIndex = tabs.children.firstIndex(of: shortcutsPane) ?? 0
-        return false
+        guard shortcutsPane.finishEditing() else {
+            tabs.selectedTabViewItemIndex = tabs.children.firstIndex(of: shortcutsPane) ?? 0
+            return false
+        }
+        // What could not be saved before may work now.
+        guard model.hasUnsavedEdits, (try? model.update { $0 }) == nil else { return true }
+        guard confirmLoss(model.configError) else { return false }
+        model.discardUnsavedEdits()
+        return true
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {

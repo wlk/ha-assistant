@@ -55,9 +55,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showSettings() {
-        let settings = settings ?? SettingsWindowController(model: model) { [weak self] in self?.settings = nil }
+        let settings = settings ?? makeSettings()
         self.settings = settings
         settings.show()
+    }
+
+    /// The only place that brings in real alerts. In a test, one would wait for an answer forever.
+    private func makeSettings() -> SettingsWindowController {
+        SettingsWindowController(
+            model: model, shortcutsPane: ShortcutsPane(model: model) { DiscardAlert.confirm(for: $0) },
+            confirmLoss: { DiscardAlert.confirm(after: $0) },
+            onClose: { [weak self] in self?.settings = nil })
     }
 
     private var isRunningTwice: Bool {

@@ -12,8 +12,7 @@ final class GeneralPane: NSViewController {
     let loginNote = SettingsLayout.note()
 
     private let model: AppModel
-    /// What the fields were filled with. A field that still says so has nothing to save, even if the file
-    /// was changed in the meantime.
+    /// What the fields were filled with. Tells typed text apart from it when the file changes.
     private var shown = ServerConfig(url: "", token: "")
     private let openURL: (URL) -> Void
     private var check: Task<Void, Never>?
@@ -113,18 +112,23 @@ final class GeneralPane: NSViewController {
 
     // A failed save shows up in `configNote`, because the model reports it to its observers.
 
+    // A field that says what the model knows has nothing to save, even if the file was changed in the meantime.
+
     @objc private func saveAddress() {
-        guard addressField.stringValue != shown.url else { return }
-        try? model.update { $0.setting(\.server.url, to: addressField.stringValue) }
+        let address = addressField.stringValue
+        guard address != model.editedConfig.server.url else { return }
+        try? model.update(retryLater: true) { $0.setting(\.server.url, to: address) }
     }
 
     @objc private func saveToken() {
-        guard tokenField.stringValue != shown.token else { return }
-        try? model.update { $0.setting(\.server.token, to: tokenField.stringValue) }
+        let token = tokenField.stringValue
+        guard token != model.editedConfig.server.token else { return }
+        try? model.update(retryLater: true) { $0.setting(\.server.token, to: token) }
     }
 
     @objc private func saveLaunchAtLogin() {
-        try? model.update { $0.setting(\.launchAtLogin, to: loginCheckbox.state == .on) }
+        let isOn = loginCheckbox.state == .on
+        try? model.update(retryLater: true) { $0.setting(\.launchAtLogin, to: isOn) }
     }
 
     @objc func testConnection() {

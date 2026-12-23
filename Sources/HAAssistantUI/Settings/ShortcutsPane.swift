@@ -24,12 +24,14 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
     private let confirmDiscard: (Shortcut) -> Bool
     /// The shortcut in the form. Edits go to it and to no other, wherever it is in the file by then.
     private var shown: ShortcutReference?
+    /// Includes edits that could not be saved yet, so that further ones build on them.
+    private var config: AppConfig { model.editedConfig }
     /// Set while the pane itself changes the table, which then reports selections nobody made.
     private var isUpdatingTable = false
     private var loading: Task<Void, Never>?
 
     /// - Parameter confirmDiscard: asks whether data that is not JSON may be thrown away.
-    init(model: AppModel, confirmDiscard: @escaping (Shortcut) -> Bool = { DiscardAlert.confirm(for: $0) }) {
+    init(model: AppModel, confirmDiscard: @escaping (Shortcut) -> Bool) {
         self.model = model
         self.confirmDiscard = confirmDiscard
         super.init(nibName: nil, bundle: nil)
@@ -125,10 +127,10 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
         guard model.configError == nil else { return }
 
         updateTable { table.reloadData() }
-        if let index = shown.flatMap(model.config.index) { return show(index, keepingInput: true) }
+        if let index = shown.flatMap(config.index) { return show(index, keepingInput: true) }
 
         let input = editor.unsavedInput
-        show(min(shown?.index ?? -1, model.config.shortcuts.count - 1))
+        show(min(shown?.index ?? -1, config.shortcuts.count - 1))
         if let input, input != editor.input { showLostEdit() }
     }
 
@@ -140,7 +142,7 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
     /// - Parameter keepingInput: whether it is still the same shortcut, so that what is being typed may stay.
     private func show(_ index: Int, keepingInput: Bool = false) {
         if !keepingInput { editor.discardInput() }
-        shown = model.config.reference(at: index)
+        shown = config.reference(at: index)
         updateTable { table.selectRowIndexes(shown == nil ? [] : [index], byExtendingSelection: false) }
         addRemoveControl.setEnabled(shown != nil, forSegment: 1)
         editor.show(
@@ -201,13 +203,15 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
 
     private func replace(_ reference: ShortcutReference, with shortcut: Shortcut) {
         if reference == shown { shown = ShortcutReference(index: reference.index, shortcut: shortcut) }
-        edit(reference) { $0.replacing(reference, with: shortcut) }
+        edit(reference, retryLater: true) { $0.replacing(reference, with: shortcut) }
     }
 
     /// Changes one shortcut, or says so if the file has no such shortcut any more.
-    private func edit(_ reference: ShortcutReference, _ change: (AppConfig) -> AppConfig) {
+    private func edit(
+        _ reference: ShortcutReference, retryLater: Bool = false, _ change: @escaping (AppConfig) -> AppConfig
+    ) {
         var isMissing = false
-        try? model.update { config in
+        try? model.update(retryLater: retryLater) { config in
             isMissing = config.index(of: reference) == nil
             return change(config)
         }
@@ -224,34 +228,34 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
 
     func add() {
         guard finishEditing(), (try? model.update { $0.addingShortcut() }) != nil else { return }
-        select(model.config.shortcuts.count - 1)
+        select(config.shortcuts.count - 1)
         view.window?.makeFirstResponder(editor.nameField)
     }
 
     func removeSelected() {
         guard let shown else { return }
         // What is being typed goes away together with its shortcut.
-        editor.discardInput()
+        show(shown.index)
         edit(shown) { $0.removing(shown) }
     }
 
     @objc private func toggleEnabled(_ sender: NSButton) {
-        guard let reference = model.config.reference(at: table.row(for: sender)) else { return }
+        guard let reference = config.reference(at: table.row(for: sender)) else { return }
         replace(reference, with: reference.shortcut.setting(\.isEnabled, to: sender.state == .on))
     }
 
     // MARK: Table
 
     func numberOfRows(in tableView: NSTableView) -> Int {
-        model.config.shortcuts.count
+        config.shortcuts.count
     }
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard
-            model.config.shortcuts.indices.contains(row),
+            config.shortcuts.indices.contains(row),
             let column = (tableColumn?.identifier.rawValue).flatMap(Column.init)
         else { return nil }
-        let shortcut = model.config.shortcuts[row]
+        let shortcut = config.shortcuts[row]
         switch column {
         case .enabled:
             let checkbox = NSButton(checkboxWithTitle: "", target: self, action: #selector(toggleEnabled))
@@ -300,8 +304,8 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
         guard !isUpdatingTable else { return }
         // Usually nothing is open by now, but assistive software may select a row without asking first.
         // An open edit belongs to the shortcut in the form, and saving it may move the selected one.
-        let selected = model.config.reference(at: table.selectedRow)
+        let selected = config.reference(at: table.selectedRow)
         guard finishEditing() else { return refresh() }
-        show(selected.flatMap(model.config.index) ?? -1)
+        show(selected.flatMap(config.index) ?? -1)
     }
 }

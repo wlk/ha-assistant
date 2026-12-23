@@ -27,6 +27,9 @@ public final class AppModel {
     public private(set) var config = AppConfig()
     /// Set while the file on disk is unusable. The app keeps running with `config`.
     public private(set) var configError: ConfigError?
+    /// `config` with the edits that could not be saved yet. This is what the settings window shows.
+    public var editedConfig: AppConfig { Self.config(config, with: unsavedEdits) }
+    public var hasUnsavedEdits: Bool { !unsavedEdits.isEmpty }
     public private(set) var lastOutcome: Outcome?
     public private(set) var loginItemError: String?
 
@@ -40,6 +43,8 @@ public final class AppModel {
     private let loginItem: any LoginItemControlling
     private let transport: any HTTPTransport
     private var observers: [Observer] = []
+    /// Oldest first. The next change that can be saved takes them along.
+    private var unsavedEdits: [(AppConfig) -> AppConfig] = []
     private lazy var engine = ShortcutEngine(hotKeys: hotKeys) { [weak self] shortcut in
         self?.run(shortcut)
     }
@@ -78,30 +83,47 @@ public final class AppModel {
         return .firstRun
     }
 
-    /// Picks up edits made to the file.
+    /// Picks up edits made to the file. They win over edits that could not be saved.
     public func reload() {
         do {
             guard let saved = try store.load(), saved != config || configError != nil else { return }
+            // Nobody touched the file. Only the next attempt can tell whether saving works again.
+            if saved == config, hasUnsavedEdits, case .unwritable = configError { return }
+            unsavedEdits = []
             apply(saved)
         } catch {
             fail(error)
         }
     }
 
-    /// Saves a change and puts it into effect.
+    /// Saves a change and puts it into effect, together with edits that could not be saved before.
     ///
     /// The change is applied to what is in the file now. A file that cannot be read is never replaced,
     /// because it holds somebody's unfinished edit.
-    public func update(_ change: (AppConfig) -> AppConfig) throws(ConfigError) {
+    /// - Parameter retryLater: whether a change that cannot be saved waits for the next one that can.
+    public func update(
+        retryLater: Bool = false, _ change: @escaping (AppConfig) -> AppConfig
+    ) throws(ConfigError) {
+        let edits = unsavedEdits + [change]
         do {
             let current = try store.load() ?? config
-            let changed = change(current)
+            let changed = Self.config(current, with: edits)
             if changed != current { try store.save(changed) }
+            unsavedEdits = []
             if changed != config || configError != nil { apply(changed) }
         } catch {
+            if retryLater { unsavedEdits = edits }
             fail(error)
             throw error
         }
+    }
+
+    public func discardUnsavedEdits() {
+        unsavedEdits = []
+    }
+
+    private static func config(_ config: AppConfig, with edits: [(AppConfig) -> AppConfig]) -> AppConfig {
+        edits.reduce(config) { config, edit in edit(config) }
     }
 
     private func apply(_ config: AppConfig) {

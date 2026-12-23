@@ -16,6 +16,11 @@ public final class TemporaryDirectory {
         try? FileManager.default.removeItem(at: url)
     }
 
+    /// While the folder is locked, files in it can be read, but not saved the way the app does it.
+    public func setLocked(_ isLocked: Bool) throws {
+        try FileManager.default.setAttributes([.posixPermissions: isLocked ? 0o500 : 0o700], ofItemAtPath: url.path)
+    }
+
     public func file(_ name: String) -> URL {
         url.appendingPathComponent(name)
     }

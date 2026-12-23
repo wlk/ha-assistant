@@ -88,6 +88,10 @@ mistake is never overwritten, and the app keeps running with the last good versi
 applied to what is in the file at that moment, and to the shortcut that was on show, wherever it is by then. If that
 shortcut was changed or removed in the file, the file wins and the window says so.
 
+**Edits that cannot be saved are kept.** If the file cannot be written, for example because the disk is full, what was
+typed stays in the window and is saved together with the next change that can be. Closing the window tries again, and
+asks before anything is lost. Only an edit made to the file itself in the meantime wins over it.
+
 **A shortcut needs ⌃ or ⌘,** except on function keys. ⌥ alone types letters on many layouts, for example ł.
 
 **Plain http is allowed.** Most home installations use it, at addresses only the user knows. This is why

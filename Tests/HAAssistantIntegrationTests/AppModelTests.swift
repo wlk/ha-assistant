@@ -154,6 +154,107 @@ struct AppModelTests {
         #expect(model.config.shortcuts.isEmpty)
     }
 
+    // MARK: Edits that cannot be saved
+
+    private func rename(to name: String) -> (AppConfig) -> AppConfig {
+        { config in config.setting(\.shortcuts, to: config.shortcuts.map { $0.setting(\.name, to: name) }) }
+    }
+
+    /// With one edit that could not be saved, because the folder of the file is locked.
+    private func modelWithUnsavedEdit() throws -> AppModel {
+        try store.save(savedConfig)
+        let model = model()
+        _ = model.start()
+        #expect(!model.hasUnsavedEdits)
+        try folder.setLocked(true)
+        #expect(throws: ConfigError.self) { try model.update(retryLater: true, rename(to: "Typed")) }
+        return model
+    }
+
+    @Test("an edit that cannot be saved waits for the next change that can")
+    func savesWaitingEdits() throws {
+        let model = try modelWithUnsavedEdit()
+        #expect(throws: ConfigError.self) {
+            try model.update(retryLater: true) { $0.setting(\.server.token, to: "new") }
+        }
+        #expect(model.hasUnsavedEdits)
+        #expect(model.config == savedConfig)
+        let edited = rename(to: "Typed")(savedConfig).setting(\.server.token, to: "new")
+        #expect(model.editedConfig == edited)
+
+        try folder.setLocked(false)
+        try model.update { $0.setting(\.launchAtLogin, to: true) }
+        #expect(model.config == edited.setting(\.launchAtLogin, to: true))
+        #expect(try store.load() == model.config)
+        #expect(!model.hasUnsavedEdits)
+        #expect(model.configError == nil)
+    }
+
+    @Test("the latest edit wins")
+    func orderOfWaitingEdits() throws {
+        let model = try modelWithUnsavedEdit()
+        try folder.setLocked(false)
+        try model.update(rename(to: "Latest"))
+        #expect(model.config.shortcuts.map(\.name) == ["Latest"])
+    }
+
+    @Test("a change that is not to be tried again is forgotten, the edits before it are not")
+    func forgetsOtherChanges() throws {
+        let model = try modelWithUnsavedEdit()
+        #expect(throws: ConfigError.self) { try model.update { $0.addingShortcut() } }
+        #expect(model.editedConfig.shortcuts.map(\.name) == ["Typed"])
+    }
+
+    @Test("a discarded edit is never saved")
+    func discardsEdits() throws {
+        let model = try modelWithUnsavedEdit()
+        model.discardUnsavedEdits()
+        #expect(!model.hasUnsavedEdits)
+        try folder.setLocked(false)
+        try model.update { $0.setting(\.launchAtLogin, to: true) }
+        #expect(try store.load() == savedConfig.setting(\.launchAtLogin, to: true))
+    }
+
+    /// Unlocking the folder is enough for macOS to report a change.
+    @Test("reading the same file again keeps the edit and the error, for as long as there is an edit")
+    func reloadKeepsWaitingEdits() throws {
+        let model = try modelWithUnsavedEdit()
+        try folder.setLocked(false)
+        model.reload()
+        #expect(model.hasUnsavedEdits)
+        #expect(model.configError != nil)
+
+        model.discardUnsavedEdits()
+        model.reload()
+        #expect(model.configError == nil)
+    }
+
+    @Test("an edit made to the file wins over one that could not be saved")
+    func editedFileWins() throws {
+        let model = try modelWithUnsavedEdit()
+        try folder.setLocked(false)
+        let edited = savedConfig.setting(\.launchAtLogin, to: true)
+        try store.save(edited)
+        model.reload()
+        #expect(model.config == edited)
+        #expect(!model.hasUnsavedEdits)
+        #expect(model.configError == nil)
+    }
+
+    @Test("a repaired file wins as well, even if it is the same as before")
+    func repairedFileWins() throws {
+        try store.save(savedConfig)
+        let model = model()
+        _ = model.start()
+        try write("{ oops")
+        #expect(throws: ConfigError.self) { try model.update(retryLater: true, rename(to: "Typed")) }
+        #expect(model.hasUnsavedEdits)
+        try store.save(savedConfig)
+        model.reload()
+        #expect(!model.hasUnsavedEdits)
+        #expect(model.configError == nil)
+    }
+
     // MARK: Editing the file by hand
 
     @Test("an edited file takes effect")

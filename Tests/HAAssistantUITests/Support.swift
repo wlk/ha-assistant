@@ -48,6 +48,29 @@ func pressDownArrow(in table: NSTableView) throws {
                 isARepeat: false, keyCode: UInt16(kVK_DownArrow))))
 }
 
+extension ShortcutsPane {
+    /// For tests in which nothing is asked. A question fails the test.
+    convenience init(model: AppModel) {
+        self.init(model: model) { shortcut in
+            Issue.record("Asked about the data of \(shortcut.title)")
+            return false
+        }
+    }
+}
+
+extension SettingsWindowController {
+    /// For tests in which nothing is asked about unsaved edits. A question fails the test.
+    convenience init(model: AppModel, shortcutsPane: ShortcutsPane? = nil, onClose: @escaping () -> Void) {
+        self.init(
+            model: model, shortcutsPane: shortcutsPane ?? ShortcutsPane(model: model),
+            confirmLoss: { error in
+                Issue.record("Asked about unsaved edits after \(String(describing: error))")
+                return false
+            },
+            onClose: onClose)
+    }
+}
+
 final class Counter {
     var value = 0
 }
