@@ -21,7 +21,7 @@ struct StatusItemTests {
 
     private func item(for fixture: ModelFixture) -> StatusItemController {
         let alerts = alerts
-        return StatusItemController(model: fixture.model, openSettings: {}, alert: { alerts.value += 1 })
+        return StatusItemController(model: fixture.model, openSettings: {}, onFailure: { _, _ in alerts.value += 1 })
     }
 
     private func run(on fixture: ModelFixture) async {

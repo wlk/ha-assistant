@@ -35,7 +35,7 @@ struct EndToEndTests {
             model: AppModel(
                 store: ConfigStore(fileURL: file), hotKeys: CarbonHotKeys(), loginItem: FakeLoginItem(),
                 transport: DefaultTransport.make(environment: [DefaultTransport.mockServerVariable: origin])))
-        app.launch()
+        app.launch(notifications: nil)
 
         #expect(press(id: 1))
         #expect(await eventually { server.calls.map(\.action) == ["light.toggle"] })

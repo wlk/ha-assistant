@@ -247,6 +247,25 @@ struct HomeAssistantClientTests {
         #expect(catalog.entities(for: "") == ["light.a", "lighthouse.x", "switch.b"])
     }
 
+    @Test(
+        "addresses stay out of messages that others may read, because they can contain secrets",
+        arguments: [
+            HomeAssistantError.invalidAddress("https://me:hunter2@ha.test"),
+            .redirected(to: "https://login.test/?session=hunter2"),
+        ])
+    func discreetMessages(error: HomeAssistantError) {
+        #expect(error.localizedDescription.contains("hunter2"))
+        #expect(!error.discreetDescription.contains("hunter2"))
+        #expect(!error.discreetDescription.contains("://"))
+    }
+
+    @Test("other messages are the same everywhere")
+    func sameMessages() {
+        let error = HomeAssistantError.actionFailed("Bulb unreachable")
+        #expect(error.discreetDescription == error.localizedDescription)
+        #expect(error.discreetDescription.contains("Bulb unreachable"))
+    }
+
     @Test("every error has a message for people, and none contains the token")
     func errorsAreReadable() {
         let errors: [HomeAssistantError] = [

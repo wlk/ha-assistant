@@ -31,7 +31,9 @@ fi
 if [[ "$configuration" == debug ]]; then
     # A separate identity, so a development build never stands in for the installed app.
     plutil -replace CFBundleIdentifier -string "io.github.wlk.ha-assistant.debug" "$app/Contents/Info.plist"
-    plutil -replace CFBundleName -string "HA assistant (Debug)" "$app/Contents/Info.plist"
+    for key in CFBundleName CFBundleDisplayName; do
+        plutil -replace "$key" -string "HA assistant (Debug)" "$app/Contents/Info.plist"
+    done
 else
     strip -x "$app/Contents/MacOS/HAAssistant"
 fi

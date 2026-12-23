@@ -98,6 +98,18 @@ extension HomeAssistantError: LocalizedError {
 }
 
 extension HomeAssistantError {
+    /// The message for places where others may read along, such as a notification on a locked screen.
+    ///
+    /// Leaves out addresses. They can contain a password or a session, and it is easy to paste the access token
+    /// into the wrong field.
+    public var discreetDescription: String {
+        switch self {
+        case .invalidAddress: "The server address is missing or not complete. Correct it in Settings."
+        case .redirected: "The server redirects to another address. The menu says which one."
+        default: localizedDescription
+        }
+    }
+
     init(_ error: URLError) {
         switch error.code {
         case .timedOut: self = .timedOut
