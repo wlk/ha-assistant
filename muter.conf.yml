@@ -1,0 +1,21 @@
+# Used by scripts/mutation-test.sh. Covers HAAssistantCore, where all decisions are made.
+executable: /usr/bin/swift
+arguments:
+  - test
+  # SwiftPM's own sandbox cannot start inside the one the script sets up.
+  - --disable-sandbox
+  - --filter
+  - HAAssistantCoreTests|HAAssistantIntegrationTests
+  # Puts a real icon into the menu bar, once for every mutant.
+  - --skip
+  - EndToEndTests
+exclude:
+  - Sources/HAAssistantUI/
+  - Sources/HAAssistant/
+  - Sources/MockHomeAssistant/
+  - Sources/MockHomeAssistantCLI/
+  - Tests/
+excludeCalls:
+  # Nothing depends on the log.
+  - Log.app.
+mutationTestWorkers: 4

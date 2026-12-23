@@ -60,3 +60,11 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# HA assistant
+.swiftpm/
+.tools/
+dist/
+muter_logs/
+*_mutated/
+.DS_Store
