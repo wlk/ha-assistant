@@ -30,13 +30,26 @@ eventually() {
 }
 
 # Starts a copy of the app, by default the first one with its config file. Leaves the process ID in "$!".
-# Without "disown", the shell would report the end of the app like an error.
 launch() {
     HA_ASSISTANT_MOCK_SERVER="http://127.0.0.1:9" sandbox-exec -f scripts/loopback-only.sb \
         "${1:-$app}/Contents/MacOS/HAAssistant" --config "${2:-$config}" 2>> "$work/app.log" &
-    disown
     pids+=("$!")
 }
+
+# Asks the app to quit, as its menu does. "kill" would end it without a chance to refuse.
+quit() {
+    osascript -l JavaScript - "$1" <<'JS' > /dev/null || fail "cannot ask the app to quit"
+function run([pid]) {
+    ObjC.import("AppKit")
+    return $.NSRunningApplication.runningApplicationWithProcessIdentifier(Number(pid)).terminate
+}
+JS
+    eventually is_gone "$1" || fail "the app does not quit"
+    has_no_crash "$1"
+}
+
+# A crash also ends the app. Only for copies that are gone.
+has_no_crash() { wait "$1" || fail "the app crashed instead of quitting"; }
 
 is_gone() { ! kill -0 "$1"; }
 
@@ -74,11 +87,14 @@ echo "ok: creates a private config file on first launch"
 
 ditto "$app" "$work/Other place.app"
 launch "$work/Other place.app" "$work/other.json"
+other=$!
 eventually is_only_one || fail "a second copy keeps running"
 [[ "$(running)" == "$pid" ]] || fail "the first copy is gone"
+has_no_crash "$other"
 [[ ! -e "$work/other.json" ]] || fail "the second copy created a config file before it quit"
 echo "ok: another copy quits by itself, wherever it is and whatever config file it uses"
 
+disown "$pid" # Otherwise the shell reports its end like an error.
 kill -9 "$pid"
 eventually is_gone "$pid" || fail "the app cannot be killed"
 launch
@@ -88,13 +104,18 @@ kill -0 "$pid" || fail "the app does not start again after a crash"
 has_windows "$pid" 0 || fail "the app opens a window although it is set up"
 echo "ok: starts quietly the next time, with $(footprint "$pid" | sed -n 's/.*Footprint: \([^(]*[KMG]B\).*/\1/p' | head -1) of memory"
 
-kill "$pid"
-eventually is_gone "$pid" || fail "the app does not quit"
+quit "$pid"
 echo "ok: quits when asked"
 
+pids=()
 for _ in 1 2 3 4 5; do launch; done
 eventually is_only_one || fail "$(running | wc -l) of five copies started together keep running"
-eventually has_windows "$(running)" 1 || fail "opening the app again does not bring up the settings"
+pid="$(running)"
+eventually has_windows "$pid" 1 || fail "opening the app again does not bring up the settings"
 sleep 1
 is_only_one || fail "the last copy quit by itself"
+for other in "${pids[@]}"; do [[ "$other" == "$pid" ]] || has_no_crash "$other"; done
 echo "ok: one of five copies started together stays, and brings up the settings for the others"
+
+quit "$pid"
+echo "ok: quits when asked, also while the settings are open"
