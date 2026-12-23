@@ -2,6 +2,8 @@
 
 # HA assistant
 
+[![CI](https://github.com/wlk/ha-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/wlk/ha-assistant/actions/workflows/ci.yml)
+
 A small macOS menu bar app that runs [Home Assistant](https://www.home-assistant.io) actions with global
 keyboard shortcuts. Press ⌃⌥L in any app, and the desk lamp goes on.
 
