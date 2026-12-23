@@ -97,6 +97,17 @@ struct AppShellTests {
         #expect(path("--config") == "/Support/HA assistant (Debug)/config.json")
     }
 
+    @Test("an executable without its bundle counts as the same app")
+    func identifier() throws {
+        let root = URL(filePath: #filePath).appending(path: "../../..").standardized
+        let plist = try Data(contentsOf: root.appending(path: "Resources/Info.plist"))
+        let info = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any]
+        let installed = try #require(info?["CFBundleIdentifier"] as? String)
+        // Debug builds are an app of their own. See scripts/bundle.sh.
+        #expect(LaunchOptions.identifier(ofBundle: nil) == "\(installed).debug")
+        #expect(LaunchOptions.identifier(ofBundle: installed) == installed)
+    }
+
     @Test("only an installed copy may open at login")
     func loginItemLocation() {
         #expect(SystemLoginItem.isInstalled(URL(fileURLWithPath: "/Applications/HA assistant.app")))

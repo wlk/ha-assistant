@@ -4,6 +4,7 @@ import HAAssistantCore
 /// Connects model, menu bar item, settings window and file watcher.
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model: AppModel
+    private var instance: SingleInstance?
     private var statusItem: StatusItemController?
     private var settings: SettingsWindowController?
     private var watcher: ConfigWatcher?
@@ -29,8 +30,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        // Two copies would both react to every key press.
-        if isRunningTwice { NSApp.terminate(nil) } else { launch() }
+        instance = SingleInstance(name: LaunchOptions.identifier()) { [weak self] in self?.showSettings() }
+        if instance == nil { NSApp.terminate(nil) } else { launch() }
     }
 
     func launch() {
@@ -66,10 +67,5 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             model: model, shortcutsPane: ShortcutsPane(model: model) { DiscardAlert.confirm(for: $0) },
             confirmLoss: { DiscardAlert.confirm(after: $0) },
             onClose: { [weak self] in self?.settings = nil })
-    }
-
-    private var isRunningTwice: Bool {
-        guard let identifier = Bundle.main.bundleIdentifier else { return false }
-        return NSRunningApplication.runningApplications(withBundleIdentifier: identifier).count > 1
     }
 }
