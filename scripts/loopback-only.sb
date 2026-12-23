@@ -1,0 +1,11 @@
+; Runs a program with a network that ends at this Mac. Even deliberately broken code, as produced by mutation
+; testing, cannot reach a real Home Assistant then. The last matching rule counts.
+(version 1)
+(allow default)
+(deny network-outbound)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-outbound (remote unix-socket))
+; Home Assistant's own port. On this Mac it may be a real installation or a tunnel to one.
+(deny network-outbound (remote ip "localhost:8123"))
+; Name lookups would otherwise leave the Mac through the system's resolver.
+(deny network-outbound (literal "/private/var/run/mDNSResponder"))
