@@ -30,7 +30,7 @@ mutation: ## Check that the tests notice changes to the code
 crap: coverage ## List functions that are complex and poorly tested
 	scripts/quality.sh crap
 
-dry: ## List code that looks alike
+dry: ## Check that no two functions look alike
 	scripts/quality.sh dry
 
 smoke: app ## Start the finished app in a throwaway setup and check that it behaves

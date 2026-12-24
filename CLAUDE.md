@@ -21,7 +21,7 @@ make dev          # debug build against a mock server that prints every action i
 make smoke        # builds the release bundle and checks that it launches, runs once, and quits
 make mutation     # Muter on HAAssistantCore, fails below a score of 95; slow
 make crap         # runs the tests, then lists functions with a CRAP score of 10 or more
-make dry          # lists code that is at least 80 % alike
+make dry          # fails if two pieces of code are at least 80 % alike
 
 scripts/test.sh --filter ServerAddressTests            # one suite
 scripts/test.sh --filter ServerAddressTests/rejects    # one test
@@ -30,10 +30,10 @@ scripts/mutation-test.sh --files-to-mutate <file>      # mutation testing for on
 
 `--filter` matches type and function names, not the display names in `@Suite("…")` and `@Test("…")`.
 
-CI runs lint, coverage, smoke and mutation on every pull request.
+CI runs lint, dry, coverage, smoke and mutation on every pull request.
 
-The skill `/ub-mode` in `.claude/skills/ub-mode` asks for `make crap` and `make dry`. Both only report. After
-`make coverage`, `scripts/quality.sh crap` gives the same list without running the tests again.
+The skill `/ub-mode` in `.claude/skills/ub-mode` asks for `make crap` and `make dry`. `make crap` only
+reports. After `make coverage`, `scripts/quality.sh crap` gives the same list without running the tests again.
 
 ## Never reach a real home
 

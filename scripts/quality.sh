@@ -1,9 +1,9 @@
 #!/bin/bash
-# Looks for code worth improving, with the tools that .claude/skills/ub-mode asks for. Reports only, and fails only if
-# a tool does.
+# Looks for code worth improving, with the tools that .claude/skills/ub-mode asks for.
 #
-# Usage: scripts/quality.sh crap    functions that are complex and poorly tested, by the last run of scripts/coverage.sh
-#        scripts/quality.sh dry     code that looks alike
+# Usage: scripts/quality.sh crap    functions that are complex and poorly tested, by the last run of scripts/coverage.sh.
+#                                   Only a list, never a failure.
+#        scripts/quality.sh dry     code that looks alike. Fails if there is any.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -79,7 +79,15 @@ crap() {
 }
 
 dry() {
-    "$python" -m dryer --root "$root/.build/dry" --threshold "$SIMILARITY_LIMIT" "$root/Sources" | sed "s|$root/||"
+    local report
+    report="$("$python" -m dryer --root "$root/.build/dry" --threshold "$SIMILARITY_LIMIT" "$root/Sources" \
+        | sed "s|$root/||")"
+    echo "$report"
+    # dryer reports success whatever it finds. Accept only this answer, so that no other one passes unnoticed.
+    if [[ "$report" != "No duplicate candidates found." ]]; then
+        echo "FAILED: no two pieces of code may be alike by $SIMILARITY_LIMIT or more." >&2
+        return 1
+    fi
 }
 
 case "${1:-}" in
