@@ -38,7 +38,9 @@ struct AppShellTests {
 
     @Test("in the settings, text can be pasted and the window closed with the usual keys")
     func mainMenu() throws {
-        let items = MainMenu.make {}.items.compactMap(\.submenu).flatMap(\.items)
+        let app = NSApplication.shared
+        _ = AppDelegate(model: try ModelFixture(.sample).model, sounds: FakeSounds()).makeSettings()
+        let items = app.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
         let keys = Dictionary(
             items.filter { !$0.keyEquivalent.isEmpty }.map { ($0.keyEquivalent, $0.title) },
             uniquingKeysWith: { a, _ in a })

@@ -43,10 +43,22 @@ struct CarbonHotKeysTests {
         #expect(throws: HotKeyError.rejected(status: OSStatus(eventHotKeyExistsErr))) { try register("f18") }
     }
 
-    @Test("refuses keys macOS uses itself, because their presses never arrive")
-    func refusesSystemShortcuts() {
-        let hotKeys = CarbonHotKeys(isTakenBySystem: { $0.key.name == "f17" })
-        #expect(throws: HotKeyError.usedBySystem) { try hotKeys.register(KeyCombo(parsing: "f17")) {} }
+    @Test("refuses keys macOS uses itself, because their presses never arrive. It asks once for a set of hot keys")
+    func refusesSystemShortcuts() throws {
+        let combo = try KeyCombo(parsing: "ctrl+opt+shift+cmd+f17")
+        var questions = 0
+        var taken: Set = [combo]
+        let hotKeys = CarbonHotKeys {
+            questions += 1
+            return taken
+        }
+        for _ in 1...2 { #expect(throws: HotKeyError.usedBySystem) { try hotKeys.register(combo) {} } }
+        #expect(questions == 1)
+
+        // Somebody frees the keys in System Settings. That counts for the next set.
+        taken = []
+        hotKeys.unregisterAll()
+        try hotKeys.register(combo) {}
     }
 
     @Test("a late event for a removed hot key runs nothing, not even the action registered after it")

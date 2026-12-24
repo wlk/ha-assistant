@@ -71,13 +71,8 @@ struct KeyEventTests {
             entry(code: kVK_F5, modifiers: cmdKey | Int(kEventKeyModifierFnMask), enabled: true),
             entry(code: kVK_ANSI_F, modifiers: controlKey | Int(kEventKeyModifierFnMask), enabled: true),
         ]
-        #expect(SystemShortcuts.contains(try KeyCombo(parsing: "cmd+f5"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+f"), in: entries))
-        #expect(SystemShortcuts.contains(try KeyCombo(parsing: "cmd+space"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+space"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "cmd+l"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "f11"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+opt+shift+cmd+f19")))
+        #expect(SystemShortcuts.combos(in: entries).map(\.configString).sorted() == ["cmd+f5", "cmd+space"])
         #expect(!SystemShortcuts.current.isEmpty)
+        #expect(!SystemShortcuts.current.contains(try KeyCombo(parsing: "ctrl+opt+shift+cmd+f19")))
     }
 }

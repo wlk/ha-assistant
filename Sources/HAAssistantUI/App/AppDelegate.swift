@@ -9,6 +9,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: StatusItemController?
     private var settings: SettingsWindowController?
     private var watcher: ConfigWatcher?
+    /// Made with the first settings window, because it is useless without one, and not free: macOS adds a symbol to
+    /// every command it knows.
+    private lazy var mainMenu = MainMenu.make { [weak self] in self?.showSettings() }
 
     init(model: AppModel, sounds: any SoundPlaying = SystemSounds()) {
         self.model = model
@@ -35,7 +38,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// - Parameter notifications: where to show results, or nil for sound and icon only.
     func launch(notifications: (any NotificationCenterConnecting)?) {
         let openSettings: () -> Void = { [weak self] in self?.showSettings() }
-        NSApp.mainMenu = MainMenu.make(openSettings: openSettings)
         let start = model.start()
         let notifier = notifications.map { OutcomeNotifier(center: $0, onClick: openSettings) }
         statusItem = StatusItemController(model: model, openSettings: openSettings) { [model, sounds] outcome in
@@ -67,8 +69,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The only place that brings in real alerts. In a test, one would wait for an answer forever.
-    private func makeSettings() -> SettingsWindowController {
-        SettingsWindowController(
+    func makeSettings() -> SettingsWindowController {
+        NSApp.mainMenu = mainMenu
+        return SettingsWindowController(
             model: model, shortcutsPane: ShortcutsPane(model: model) { DiscardAlert.confirm(for: $0) }, sounds: sounds,
             confirmLoss: { DiscardAlert.confirm(after: $0) },
             onClose: { [weak self] in self?.settings = nil })

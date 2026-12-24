@@ -16,14 +16,19 @@ final class CarbonHotKeys: HotKeyRegistering {
     /// Never reused, so an event that was still queued for a removed hot key finds nothing to run.
     private var lastID: UInt32 = 0
     private var handler: EventHandlerRef?
-    private let isTakenBySystem: (KeyCombo) -> Bool
+    private let systemShortcuts: () -> Set<KeyCombo>
+    /// The answer of `systemShortcuts` for the current set of hot keys. Asking for each of them would take far
+    /// longer than registering them all, and a key pressed in the meantime is lost.
+    private var taken: Set<KeyCombo>?
 
-    init(isTakenBySystem: @escaping (KeyCombo) -> Bool = { SystemShortcuts.contains($0) }) {
-        self.isTakenBySystem = isTakenBySystem
+    init(systemShortcuts: @escaping () -> Set<KeyCombo> = { SystemShortcuts.current }) {
+        self.systemShortcuts = systemShortcuts
     }
 
     func register(_ combo: KeyCombo, action: @escaping @MainActor () -> Void) throws(HotKeyError) {
-        guard !isTakenBySystem(combo) else { throw .usedBySystem }
+        let taken = taken ?? systemShortcuts()
+        self.taken = taken
+        guard !taken.contains(combo) else { throw .usedBySystem }
         try installHandler()
         lastID += 1
         var reference: EventHotKeyRef?
@@ -37,6 +42,7 @@ final class CarbonHotKeys: HotKeyRegistering {
     func unregisterAll() {
         for registration in registrations.values { UnregisterEventHotKey(registration.reference) }
         registrations = [:]
+        taken = nil
     }
 
     isolated deinit {
