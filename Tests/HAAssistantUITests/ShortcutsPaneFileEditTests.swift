@@ -1,5 +1,6 @@
 import AppKit
 import HAAssistantCore
+import TestSupport
 import Testing
 
 @testable import HAAssistantUI
@@ -133,6 +134,17 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
     }
 
+    @Test("the same while an earlier edit waits to be saved")
+    func changedWhileLocked() throws {
+        try fixture.editFile { config in
+            config.setting(\.shortcuts, to: [config.shortcuts[0], config.shortcuts[1].setting(\.name, to: "Edited")])
+        }
+        try fixture.folder.setLocked(true)
+        type("Typed", into: pane.editor.nameField, in: window)
+        try pane.clickCheckbox(inRow: 1)
+        #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
+    }
+
     @Test("a file that is already broken is reported when the settings open")
     func brokenFromTheStart() throws {
         try fixture.breakFile()
@@ -149,6 +161,7 @@ struct ShortcutsPaneFileEditTests {
         pane.add()
         #expect(pane.configNote.stringValue.contains("not valid"))
         #expect(pane.configNote.stringValue.contains("not saved"))
+        for index in [1, 0] { pane.select(index) }
         #expect(pane.editor.nameField.stringValue == "Typed")
         #expect(try String(contentsOf: fixture.model.configFileURL, encoding: .utf8) == "{ oops")
 
@@ -157,6 +170,14 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.configNote.isHidden)
         #expect(pane.editor.nameField.stringValue == "Desk")
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
+    }
+
+    @Test("a broken file does not hide how a shortcut ran")
+    func resultWhileBroken() async throws {
+        try fixture.breakFile()
+        fixture.model.reload()
+        pane.editor.runButton.performClick(nil)
+        #expect(await eventually { pane.editor.statusNote.stringValue == "Done." })
     }
 
     @Test("an edit that arrives in the file as well is not reported as lost")

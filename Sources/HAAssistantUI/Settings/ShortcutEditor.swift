@@ -24,8 +24,8 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
 
     /// The shortcut with all completed edits.
     private(set) var shortcut: Shortcut?
-    /// The shortcut as it was last shown.
-    private var original: Shortcut?
+    /// The shortcut without the edits that could not be saved yet.
+    private var saved: Shortcut?
     /// Set while the data field holds text that is not JSON. The text stays, the last valid data counts.
     private(set) var dataError: String?
     private var problem: ShortcutProblem?
@@ -62,7 +62,7 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
         }
         view = form
         suggestionNote.show(nil)
-        show(nil, problem: nil, status: nil)
+        show(nil, saved: nil, problem: nil, status: nil)
     }
 
     private func makeDataView() -> NSView {
@@ -83,10 +83,12 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
     // MARK: Showing
 
     /// Leaves alone what is being typed. Call `discardInput` first to show another shortcut.
-    /// - Parameter status: what happened when the shortcut last ran.
-    func show(_ shortcut: Shortcut?, problem: ShortcutProblem?, status: String?) {
+    /// - Parameters:
+    ///   - saved: the shortcut without the edits that could not be saved yet.
+    ///   - status: what happened when the shortcut last ran.
+    func show(_ shortcut: Shortcut?, saved: Shortcut?, problem: ShortcutProblem?, status: String?) {
         self.shortcut = shortcut
-        original = shortcut
+        self.saved = saved
         self.problem = problem
         self.status = status
 
@@ -116,10 +118,10 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
         Input(shortcut: shortcut.map(withTypedText), data: try? JSONValue.parseObject(dataView.string))
     }
 
-    /// nil if the form says the same as when it was last shown.
+    /// nil if there is nothing in the form that is not saved.
     var unsavedInput: Input? {
         let input = input
-        return input == Input(shortcut: original, data: original?.data ?? [:]) ? nil : input
+        return input == Input(shortcut: saved, data: saved?.data ?? [:]) ? nil : input
     }
 
     /// Goes back to the last completed edit.

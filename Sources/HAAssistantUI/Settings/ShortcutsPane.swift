@@ -28,6 +28,8 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
     private var config: AppConfig { model.editedConfig }
     /// Set while the pane itself changes the table, which then reports selections nobody made.
     private var isUpdatingTable = false
+    /// Set while the shown shortcut is being removed. Its edits go away with it, so they are not reported as lost.
+    private var isRemoving = false
     private var loading: Task<Void, Never>?
 
     /// - Parameter confirmDiscard: asks whether data that is not JSON may be thrown away.
@@ -115,13 +117,10 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
     private func refresh() {
         guard isViewLoaded else { return }
         configNote.show(SettingsLayout.configMessage(model.configError), tone: .warning)
-        // Keep what was typed if it could not be saved.
-        guard model.configError == nil else { return }
-
         updateTable { table.reloadData() }
         if let index = shown.flatMap(config.index) { return show(index, keepingInput: true) }
 
-        let input = editor.unsavedInput
+        let input = isRemoving ? nil : editor.unsavedInput
         show(min(shown?.index ?? -1, config.shortcuts.count - 1))
         if let input, input != editor.input { showLostEdit() }
     }
@@ -138,7 +137,8 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
         updateTable { table.selectRowIndexes(shown == nil ? [] : [index], byExtendingSelection: false) }
         addRemoveControl.setEnabled(shown != nil, forSegment: 1)
         editor.show(
-            shown?.shortcut, problem: model.problems[index], status: shown.flatMap { status(of: $0.shortcut) })
+            shown?.shortcut, saved: model.config.reference(at: index)?.shortcut, problem: model.problems[index],
+            status: shown.flatMap { status(of: $0.shortcut) })
     }
 
     private func updateTable(_ change: () -> Void) {
@@ -203,7 +203,8 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
     ) {
         var isMissing = false
         try? model.update(retryLater: retryLater) { config in
-            isMissing = config.index(of: reference) == nil
+            // Not set back to false, because the model may ask again, with the shortcuts it had before.
+            if config.index(of: reference) == nil { isMissing = true }
             return change(config)
         }
         if isMissing { showLostEdit() }
@@ -225,9 +226,9 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
 
     func removeSelected() {
         guard let shown else { return }
-        // What is being typed goes away together with its shortcut.
-        show(shown.index)
+        isRemoving = true
         edit(shown) { $0.removing(shown) }
+        isRemoving = false
     }
 
     @objc private func toggleEnabled(_ sender: NSButton) {
