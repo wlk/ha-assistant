@@ -134,12 +134,27 @@ struct UnsavedEditsTests {
         #expect(savedNames == (isAdding ? ["Typed", "Movie", ""] : ["Typed", "Movie"]))
     }
 
+    @Test("a shortcut that was switched off in the list stays off when it is edited in the form")
+    func switchedOff() throws {
+        try fixture.folder.setLocked(true)
+        tabs.selectedTabViewItemIndex = 1
+        try shortcuts.clickCheckbox(inRow: 0)
+        typeName("Typed")
+        #expect(shortcuts.editor.shortcut?.isEnabled == false)
+        try fixture.folder.setLocked(false)
+        #expect(controller.windowShouldClose(window))
+        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
+    }
+
     @Test("a shortcut with such an edit can be removed, but only once that can be saved")
     func removing() throws {
         try fixture.folder.setLocked(true)
         typeName("Typed")
+        startTyping("light.typed", into: shortcuts.editor.entityField, in: window)
         shortcuts.removeSelected()
         #expect(shortcuts.editor.nameField.stringValue == "Typed")
+        #expect(shortcuts.editor.entityField.stringValue == "light.typed")
         try fixture.folder.setLocked(false)
         typeAddress("http://typed.test")
         #expect(savedNames == ["Typed", "Movie"])

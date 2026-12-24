@@ -103,6 +103,20 @@ struct GeneralPaneTests {
         #expect(pane.configNote.isHidden)
     }
 
+    @Test("opened while the file is broken, it shows the last good settings, and visiting the fields changes nothing")
+    func openedWhileBroken() throws {
+        let fixture = try ModelFixture(AppConfig.sample.setting(\.launchAtLogin, to: true))
+        try fixture.breakFile()
+        fixture.model.reload()
+        let pane = GeneralPane(model: fixture.model)
+        let window = window(for: pane)
+        #expect(pane.addressField.stringValue == "http://ha.test:8123")
+        #expect(pane.tokenField.stringValue == "secret")
+        #expect(pane.loginCheckbox.state == .on)
+        for field in [pane.addressField, pane.tokenField, nil] { window.makeFirstResponder(field) }
+        #expect(!fixture.model.hasUnsavedEdits)
+    }
+
     /// The app may notice the edit before or after the cursor leaves the field.
     @Test("a field that has the focus but was not touched never writes its old text back", arguments: [true, false])
     func untouchedField(noticedFirst: Bool) throws {

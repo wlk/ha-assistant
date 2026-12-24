@@ -36,20 +36,21 @@ struct AppShellTests {
         #expect(controller.windowShouldClose(window))
     }
 
-    @Test("in the settings, text can be pasted and the window closed with the usual keys")
+    @Test("in the settings, text can be copied and pasted, and the window closed, with the usual keys")
     func mainMenu() throws {
         let app = NSApplication.shared
         _ = AppDelegate(model: try ModelFixture(.sample).model, sounds: FakeSounds()).makeSettings()
         let items = app.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
         let keys = Dictionary(
-            items.filter { !$0.keyEquivalent.isEmpty }.map { ($0.keyEquivalent, $0.title) },
+            items.filter { !$0.keyEquivalent.isEmpty }.map { ($0.keyEquivalent, $0) },
             uniquingKeysWith: { a, _ in a })
-        #expect(keys["v"] == "Paste")
-        #expect(keys["c"] == "Copy")
-        #expect(keys["a"] == "Select All")
-        #expect(keys["w"] == "Close")
-        #expect(keys["q"] == "Quit HA assistant")
-        #expect(keys[","] == "Settings…")
+        #expect(keys[","]?.title == "Settings…")
+        for (key, action) in [
+            ("x", "cut:"), ("c", "copy:"), ("v", "paste:"), ("a", "selectAll:"), ("w", "performClose:"),
+            ("m", "performMiniaturize:"), ("q", "terminate:"),
+        ] {
+            #expect(keys[key]?.action.map(NSStringFromSelector) == action, "⌘\(key)")
+        }
     }
 
     @Test("controls keep their natural height, with labels centered beside them")
