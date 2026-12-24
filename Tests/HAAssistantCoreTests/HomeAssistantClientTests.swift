@@ -13,12 +13,13 @@ struct HomeAssistantClientTests {
         try HomeAssistantClient(server: server, transport: transport)
     }
 
-    /// Runs an action that has to fail.
+    /// Runs an action that has to fail. It may have run all the same, so it must not be sent again.
     private func expectFailure(
         _ expected: HomeAssistantError, _ transport: StubTransport, sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
         let client = try client(transport)
         await #expect(throws: expected, sourceLocation: sourceLocation) { try await client.call(ServiceCall(toggle)) }
+        #expect(transport.requests.count == 1, sourceLocation: sourceLocation)
     }
 
     @Test("posts the service call with token and JSON body")
@@ -94,7 +95,6 @@ struct HomeAssistantClientTests {
     func noAnswer(code: URLError.Code, whenReading: HomeAssistantError) async throws {
         let transport = StubTransport(failure: code)
         try await expectFailure(.noAnswer, transport)
-        #expect(transport.requests.count == 1)
         await #expect(throws: whenReading) { try await client(transport).instance() }
     }
 

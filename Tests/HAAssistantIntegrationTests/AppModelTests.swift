@@ -75,11 +75,13 @@ struct AppModelTests {
         #expect(transport.requests.map(\.url?.absoluteString) == ["http://ha.test/api/services/light/toggle"])
     }
 
-    @Test("a failed action is recorded with its reason")
+    @Test("a failed action is recorded with its reason, and not sent again")
     func failureIsRecorded() async throws {
-        let model = try startedModel(savedConfig, transport: StubTransport(status: 401))
+        let transport = StubTransport(status: 401)
+        let model = try startedModel(savedConfig, transport: transport)
         await model.run(desk).value
         #expect(model.lastOutcome?.error == .unauthorized)
+        #expect(transport.requests.count == 1)
     }
 
     @Test("without a token nothing is sent")
