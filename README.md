@@ -39,8 +39,9 @@ Only one copy of the app runs at a time. Opening it again brings up the settings
 also helps if the icon does not fit into your menu bar.
 
 If an action fails, you also hear the alert sound, and a notification says why. Click it to open the settings.
-macOS asks for your permission the first time that happens. You can change your mind later in System Settings under
-Notifications.
+Under **Notifications** in the settings you choose what happens when an action fails and when it succeeds: a
+notification, a sound, both or nothing. macOS asks for your permission before the first notification. You can change
+your mind later in System Settings under Notifications. Sounds need no permission.
 
 ## Configuration
 
@@ -58,6 +59,10 @@ version.
     "timeout_seconds": 10
   },
   "launch_at_login": false,
+  "notifications": {
+    "failure": { "popup": true, "sound": "alert" },
+    "success": { "popup": false, "sound": "Glass" }
+  },
   "shortcuts": [
     {
       "name": "Desk lamp",
@@ -88,6 +93,10 @@ version.
 | `server.token` | Long-lived access token. |
 | `server.timeout_seconds` | How long to wait for an answer, up to 300. Default: 10. |
 | `launch_at_login` | Open the app at login. Works once the app is in an Applications folder. |
+| `notifications.failure.popup` | Show a notification when an action fails or gets no answer. Default: `true`. |
+| `notifications.failure.sound` | Sound to play then, see below. Default: `alert`. |
+| `notifications.success.popup` | Show a notification when an action succeeds. Default: `false`. |
+| `notifications.success.sound` | Sound to play then, see below. Default: `none`. |
 | `shortcuts[].name` | Shown in the menu. Optional. |
 | `shortcuts[].keys` | Modifiers and one key, joined with `+`. |
 | `shortcuts[].action` | Any Home Assistant action, as `domain.action`. |
@@ -103,6 +112,10 @@ version.
 `keypad_decimal`, `keypad_plus`, `keypad_minus`, `keypad_multiply`, `keypad_divide`, `keypad_equals`,
 `keypad_enter`, `keypad_clear`. Names stand for positions on a US keyboard. The app shows them as they are
 labeled on your layout.
+
+**Sounds:** `none`, `alert` for the alert sound chosen in System Settings, or the name of a sound on your Mac, for
+example `Glass`, `Hero` or `Basso`. To add your own, put an audio file into `~/Library/Sounds` and use its name without
+the extension. If there is no sound of that name, you hear the alert sound.
 
 `--config <file>` on the command line uses another file.
 

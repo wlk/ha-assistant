@@ -11,8 +11,8 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     /// - Parameter confirmLoss: asks whether edits that cannot be saved may be thrown away.
     init(
-        model: AppModel, shortcutsPane: ShortcutsPane, confirmLoss: @escaping (ConfigError?) -> Bool,
-        onClose: @escaping () -> Void
+        model: AppModel, shortcutsPane: ShortcutsPane, sounds: any SoundPlaying,
+        confirmLoss: @escaping (ConfigError?) -> Bool, onClose: @escaping () -> Void
     ) {
         self.model = model
         self.confirmLoss = confirmLoss
@@ -21,6 +21,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         tabs.tabStyle = .toolbar
         let panes: [(NSViewController, String)] = [
             (GeneralPane(model: model), "gearshape"), (self.shortcutsPane, "keyboard"),
+            (NotificationsPane(model: model, sounds: sounds), "bell"),
         ]
         for (pane, symbol) in panes {
             let item = NSTabViewItem(viewController: pane)

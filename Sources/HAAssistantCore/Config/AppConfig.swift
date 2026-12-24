@@ -7,16 +7,19 @@ public struct AppConfig: Equatable, Sendable, CopyUpdating {
     public let version: Int
     public var server: ServerConfig
     public var launchAtLogin: Bool
+    public var notifications: NotificationsConfig
     public var shortcuts: [Shortcut]
 
     public init(
         server: ServerConfig = ServerConfig(),
         launchAtLogin: Bool = false,
+        notifications: NotificationsConfig = NotificationsConfig(),
         shortcuts: [Shortcut] = []
     ) {
         self.version = Self.currentVersion
         self.server = server
         self.launchAtLogin = launchAtLogin
+        self.notifications = notifications
         self.shortcuts = shortcuts
     }
 }
@@ -26,6 +29,7 @@ extension AppConfig: Codable {
         case version
         case server
         case launchAtLogin = "launch_at_login"
+        case notifications
         case shortcuts
     }
 
@@ -38,6 +42,8 @@ extension AppConfig: Codable {
         self.init(
             server: try container.decodeIfPresent(ServerConfig.self, forKey: .server) ?? ServerConfig(),
             launchAtLogin: try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false,
+            notifications: try container.decodeIfPresent(NotificationsConfig.self, forKey: .notifications)
+                ?? NotificationsConfig(),
             shortcuts: try container.decodeIfPresent([Shortcut].self, forKey: .shortcuts) ?? []
         )
     }

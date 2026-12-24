@@ -22,7 +22,7 @@ struct UnsavedEditsTests {
         fixture = try ModelFixture(.sample)
         shortcuts = ShortcutsPane(model: fixture.model)
         controller = SettingsWindowController(
-            model: fixture.model, shortcutsPane: shortcuts,
+            model: fixture.model, shortcutsPane: shortcuts, sounds: FakeSounds(),
             confirmLoss: { [questions, discards] _ in
                 questions.value += 1
                 return discards.value > 0

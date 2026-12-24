@@ -4,6 +4,7 @@ import HAAssistantCore
 /// Connects model, menu bar item, settings window and file watcher.
 public final class AppDelegate: NSObject, NSApplicationDelegate {
     private let model: AppModel
+    private let sounds: any SoundPlaying
     private var instance: SingleInstance?
     private var statusItem: StatusItemController?
     private var settings: SettingsWindowController?
@@ -16,8 +17,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 loginItem: SystemLoginItem()))
     }
 
-    init(model: AppModel) {
+    init(model: AppModel, sounds: any SoundPlaying = SystemSounds()) {
         self.model = model
+        self.sounds = sounds
     }
 
     /// Runs the app until it quits.
@@ -31,22 +33,19 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         instance = SingleInstance(name: LaunchOptions.identifier()) { [weak self] in self?.showSettings() }
-        if instance == nil { NSApp.terminate(nil) } else { launch(notifications: FailureNotifier.systemCenter) }
+        if instance == nil { NSApp.terminate(nil) } else { launch(notifications: OutcomeNotifier.systemCenter) }
     }
 
-    /// - Parameters:
-    ///   - notifications: where to show failures, or nil for sound and icon only.
-    ///   - alert: the sound for failures. Unlike notifications, it needs no permission.
-    func launch(
-        notifications: (any NotificationCenterConnecting)?, alert: @escaping () -> Void = { NSSound.beep() }
-    ) {
+    /// - Parameter notifications: where to show results, or nil for sound and icon only.
+    func launch(notifications: (any NotificationCenterConnecting)?) {
         let openSettings: () -> Void = { [weak self] in self?.showSettings() }
         NSApp.mainMenu = MainMenu.make(openSettings: openSettings)
         let start = model.start()
-        let notifier = notifications.map { FailureNotifier(center: $0, onClick: openSettings) }
-        statusItem = StatusItemController(model: model, openSettings: openSettings) { error, shortcut in
-            alert()
-            notifier?.show(error, of: shortcut)
+        let notifier = notifications.map { OutcomeNotifier(center: $0, onClick: openSettings) }
+        statusItem = StatusItemController(model: model, openSettings: openSettings) { [model, sounds] outcome in
+            let style = model.config.notifications.style(for: outcome)
+            sounds.play(style.sound)
+            if style.showsPopup { notifier?.show(outcome) }
         }
         watcher = ConfigWatcher(fileURL: model.configFileURL) { [weak self] in self?.model.reload() }
         if watcher == nil { Log.app.error("Changes to the config file will not be noticed.") }
@@ -74,7 +73,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The only place that brings in real alerts. In a test, one would wait for an answer forever.
     private func makeSettings() -> SettingsWindowController {
         SettingsWindowController(
-            model: model, shortcutsPane: ShortcutsPane(model: model) { DiscardAlert.confirm(for: $0) },
+            model: model, shortcutsPane: ShortcutsPane(model: model) { DiscardAlert.confirm(for: $0) }, sounds: sounds,
             confirmLoss: { DiscardAlert.confirm(after: $0) },
             onClose: { [weak self] in self?.settings = nil })
     }

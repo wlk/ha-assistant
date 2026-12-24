@@ -9,18 +9,18 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private let model: AppModel
     private let openSettings: () -> Void
-    private let onFailure: (HomeAssistantError, Shortcut) -> Void
+    private let onOutcome: (AppModel.Outcome) -> Void
     private var indicator: OutcomeIndicator
     private var revert: Task<Void, Never>?
 
-    /// - Parameter onFailure: called once for every action that failed or got no answer.
+    /// - Parameter onOutcome: called once for every action that ended or got no answer.
     init(
         model: AppModel, openSettings: @escaping () -> Void,
-        onFailure: @escaping (HomeAssistantError, Shortcut) -> Void
+        onOutcome: @escaping (AppModel.Outcome) -> Void
     ) {
         self.model = model
         self.openSettings = openSettings
-        self.onFailure = onFailure
+        self.onOutcome = onOutcome
         self.indicator = OutcomeIndicator(lastSeen: model.lastOutcome)
         super.init()
 
@@ -57,9 +57,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     private func refresh() {
         let updated = indicator.updated(with: model.lastOutcome)
-        if updated != indicator, let outcome = model.lastOutcome, let error = outcome.error {
-            onFailure(error, outcome.shortcut)
-        }
+        if updated != indicator, let outcome = model.lastOutcome { onOutcome(outcome) }
         indicator = updated
 
         let icon = model.configError == nil ? indicator.icon : .attention

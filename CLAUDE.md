@@ -44,7 +44,7 @@ CI runs lint, coverage, smoke and mutation on every pull request.
 
 - `HAAssistantCore` holds everything that decides something: config, key parsing, validation, shortcut engine,
   client. It must not import AppKit. Put logic here, because only this target is mutation tested.
-- `HAAssistantUI` holds the menu bar item, the settings window, notifications, and the code that touches Carbon
+- `HAAssistantUI` holds the menu bar item, the settings window, notifications, sounds, and the code that touches Carbon
   and `SMAppService`. The target and its tests are `MainActor` by default. Core is not, and annotates explicitly.
 - `HAAssistant` is only the entry point. `MockHomeAssistant` is the stand-in server and never part of the app.
 
@@ -62,9 +62,9 @@ A key press goes from `CarbonHotKeys` through `ShortcutEngine` to `AppModel`, wh
 it with `HomeAssistantClient`.
 
 Everything outside the process sits behind a protocol: `HotKeyRegistering`, `LoginItemControlling`,
-`HTTPTransport`, `NotificationCenterConnecting`. The fakes are in `Tests/TestSupport`, the one for notifications
-next to its tests. `ModelFixture` in `Tests/HAAssistantUITests/Support.swift` wires the others to an `AppModel` on a
-temporary config file.
+`HTTPTransport`, `NotificationCenterConnecting`, `SoundPlaying`. The fakes are in `Tests/TestSupport`, the one for
+notifications next to its tests, and the one for sounds in `Tests/HAAssistantUITests/Support.swift`. `ModelFixture` in
+the same file wires the others to an `AppModel` on a temporary config file.
 
 ## Rules that are easy to break
 

@@ -16,12 +16,12 @@ extension StatusItemController {
 
 @Suite("Status item")
 struct StatusItemTests {
-    private let alerts = Counter()
+    private let reported = Counter()
     private let menu = NSMenu()
 
     private func item(for fixture: ModelFixture) -> StatusItemController {
-        let alerts = alerts
-        return StatusItemController(model: fixture.model, openSettings: {}, onFailure: { _, _ in alerts.value += 1 })
+        let reported = reported
+        return StatusItemController(model: fixture.model, openSettings: {}, onOutcome: { _ in reported.value += 1 })
     }
 
     private func run(on fixture: ModelFixture) async {
@@ -38,7 +38,7 @@ struct StatusItemTests {
         #expect(fixture.hotKeys.registered == ["ctrl+opt+l", "ctrl+opt+m"])
     }
 
-    @Test("confirms success without a sound, for a moment")
+    @Test("confirms success for a moment, and reports it once")
     func success() async throws {
         let fixture = try ModelFixture(.sample)
         let item = item(for: fixture)
@@ -46,10 +46,10 @@ struct StatusItemTests {
         await run(on: fixture)
         #expect(item.shownIcon == .done)
         #expect(await eventually { item.shownIcon == .idle })
-        #expect(alerts.value == 0)
+        #expect(reported.value == 1)
     }
 
-    @Test("a failure sounds once and stays until the menu has been opened")
+    @Test("a failure is reported once and stays until the menu has been opened")
     func failure() async throws {
         let fixture = try ModelFixture(.sample, transport: StubTransport(status: 401))
         let item = item(for: fixture)
@@ -57,7 +57,7 @@ struct StatusItemTests {
         #expect(item.shownIcon == .attention)
         try fixture.model.update { $0.addingShortcut() }
         #expect(item.shownIcon == .attention)
-        #expect(alerts.value == 1)
+        #expect(reported.value == 1)
         item.menuWillOpen(menu)
         #expect(item.shownIcon == .idle)
     }
@@ -68,7 +68,7 @@ struct StatusItemTests {
         let item = item(for: fixture)
         await run(on: fixture)
         #expect(item.shownIcon == .unsure)
-        #expect(alerts.value == 1)
+        #expect(reported.value == 1)
     }
 
     @Test("a failure that arrives while the menu is open can still be seen afterwards")
