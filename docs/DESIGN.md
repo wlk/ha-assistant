@@ -156,8 +156,9 @@ GitHub Actions runs all of this and `make dry` for every pull request, on one ma
 pinned to commits, and Dependabot proposes updates.
 
 Two more checks look at the code itself. `make dry` fails if two functions or computed properties are at least 80 %
-alike, with [dryer](https://github.com/unclebob/dryer). It skips initializers and anything under four lines. `make crap` lists functions that are complex and poorly tested, with
-[crapper](https://github.com/unclebob/crapper). It only reports, and is not part of CI. Both belong to
+alike, with [dryer](https://github.com/unclebob/dryer). It skips initializers and anything under four lines.
+`make crap` lists functions that are complex and poorly tested, with [crapper](https://github.com/unclebob/crapper).
+It only reports, and is not part of CI. Both belong to
 [ub-mode](https://github.com/unclebob/ub-mode), a skill for coding agents in `.claude/skills/ub-mode`. It is a copy of
 commit `3da62bf` with three changes: it names the commands of this project, it ends with a pull request, and it leaves
 out the mutator tool, because Muter does that job here. `scripts/quality.sh` pins both tools and what they download,
