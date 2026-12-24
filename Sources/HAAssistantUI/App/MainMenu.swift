@@ -17,7 +17,8 @@ enum MainMenu {
                 NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"),
                 .separator(),
                 NSMenuItem(title: "Cut", action: #selector(NSText.cut), keyEquivalent: "x"),
-                NSMenuItem(title: "Copy", action: #selector(NSText.copy), keyEquivalent: "c"),
+                // Without (_:) this would be the method that duplicates an object.
+                NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"),
                 NSMenuItem(title: "Paste", action: #selector(NSText.paste), keyEquivalent: "v"),
                 NSMenuItem(title: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")),
             submenu(
