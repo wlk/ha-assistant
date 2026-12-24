@@ -66,7 +66,17 @@ final class GeneralPane: NSViewController {
         }
         view = SettingsLayout.pane(containing: form)
         connectionNote.show(nil)
+        fillIn()
         refresh()
+    }
+
+    /// Also while the file cannot be used. An empty field would count as an edit once the cursor has been in it.
+    private func fillIn() {
+        let config = model.editedConfig
+        shown = config.server
+        addressField.stringValue = shown.url
+        tokenField.stringValue = shown.token
+        loginCheckbox.state = config.launchAtLogin ? .on : .off
     }
 
     private func refresh() {
