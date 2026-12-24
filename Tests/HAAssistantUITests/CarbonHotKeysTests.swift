@@ -25,21 +25,16 @@ struct CarbonHotKeysTests {
         pressHotKey(id: id, signature: signature)
     }
 
-    @Test("runs the action that belongs to the pressed keys")
+    @Test("runs the action that belongs to the pressed keys, and leaves the hot keys of other code alone")
     func runsMatchingAction() throws {
         try register("f18")
         try register("f19")
+        #expect(press(id: 1, signature: 1) == OSStatus(eventNotHandledErr))
+        // There are only two.
+        #expect(press(id: 3) == OSStatus(eventNotHandledErr))
         #expect(press(id: 2) == noErr)
         #expect(press(id: 1) == noErr)
         #expect(log.presses == ["f19", "f18"])
-    }
-
-    @Test("ignores unknown hot keys and those of other code")
-    func ignoresForeignEvents() throws {
-        try register("f18")
-        #expect(press(id: 7) == OSStatus(eventNotHandledErr))
-        #expect(press(id: 1, signature: 1) == OSStatus(eventNotHandledErr))
-        #expect(log.presses.isEmpty)
     }
 
     @Test("reports keys that are already taken")

@@ -13,13 +13,7 @@ struct AppConfigEditingTests {
     @Test("adds at the end")
     func adds() {
         #expect(names(config.addingShortcut(Shortcut(name: "D"))) == ["A", "B", "C", "D"])
-    }
-
-    @Test("removes and replaces the shortcut that was meant")
-    func editsInPlace() throws {
-        let second = try #require(config.reference(at: 1))
-        #expect(names(config.removing(second)) == ["A", "C"])
-        #expect(names(config.replacing(second, with: changed)) == ["A", "X", "C"])
+        #expect(names(AppConfig().addingShortcut(Shortcut(name: "First"))) == ["First"])
     }
 
     @Test("finds the shortcut again after it moved")
@@ -45,6 +39,7 @@ struct AppConfigEditingTests {
         let twins = AppConfig(shortcuts: [Shortcut(), Shortcut(), Shortcut()])
         let last = try #require(twins.reference(at: 2))
         #expect(names(twins.replacing(last, with: changed)) == ["", "", "X"])
+        #expect(twins.removing(last).shortcuts.count == 2)
     }
 
     @Test("there is nothing outside the list", arguments: [-1, 3])

@@ -1,5 +1,3 @@
-import Foundation
-
 private let mostLooks = 500
 
 /// Waits until a condition holds. Returns false if it still does not after 500 looks, which take five seconds or more.

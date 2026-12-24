@@ -32,15 +32,6 @@ struct ShortcutsPaneTests {
         fixture.saved?.shortcuts.map(\.name)
     }
 
-    @Test("starts with the first shortcut selected")
-    func selectsFirst() {
-        #expect(pane.table.numberOfRows == 2)
-        #expect(pane.editor.nameField.stringValue == "Desk")
-        #expect(pane.editor.recorder.keys == "ctrl+opt+l")
-        #expect(pane.editor.actionField.stringValue == "light.toggle")
-        #expect(pane.editor.entityField.stringValue == "light.desk")
-    }
-
     @Test("saves each edited field")
     func savesEdits() throws {
         type("Desk lamp", into: pane.editor.nameField, in: window)
@@ -56,17 +47,11 @@ struct ShortcutsPaneTests {
         #expect(fixture.hotKeys.registered == ["ctrl+f6", "ctrl+opt+m"])
     }
 
-    @Test("switching shortcuts shows the other one")
-    func switches() {
-        pane.select(1)
-        #expect(pane.editor.nameField.stringValue == "Movie")
-        #expect(pane.editor.recorder.keys == "ctrl+opt+m")
-    }
-
-    @Test("adds, then removes")
+    @Test("adds, after saving the field being edited, then removes")
     func addsAndRemoves() {
+        startTyping("Typed", into: pane.editor.nameField, in: window)
         pane.add()
-        #expect(savedNames == ["Desk", "Movie", ""])
+        #expect(savedNames == ["Typed", "Movie", ""])
         #expect(pane.table.selectedRow == 2)
         #expect(pane.editor.nameField.isBeingEdited)
         #expect(pane.editor.nameField.stringValue.isEmpty)
@@ -79,8 +64,13 @@ struct ShortcutsPaneTests {
         #expect(fixture.hotKeys.registered == ["ctrl+opt+m"])
     }
 
-    @Test("removing the last shortcut empties and locks the form")
+    @Test("removing the last one in the list selects the one before. Without any, the form is empty and locked")
     func removesLast() {
+        pane.add()
+        pane.removeSelected()
+        #expect(pane.table.selectedRow == 1)
+        #expect(pane.editor.nameField.stringValue == "Movie")
+
         pane.removeSelected()
         pane.removeSelected()
         #expect(savedNames == [])
@@ -88,14 +78,6 @@ struct ShortcutsPaneTests {
         #expect(!pane.editor.nameField.isEnabled)
         #expect(!pane.editor.runButton.isEnabled)
         #expect(!pane.addRemoveControl.isEnabled(forSegment: 1))
-    }
-
-    @Test("removing the last one in the list selects the one before")
-    func removesAtEnd() {
-        pane.select(1)
-        pane.removeSelected()
-        #expect(pane.table.selectedRow == 0)
-        #expect(pane.editor.nameField.stringValue == "Desk")
     }
 
     @Test("what is being typed goes away with its shortcut and not into the next one")
@@ -118,44 +100,32 @@ struct ShortcutsPaneTests {
 
     @Test("marks shortcuts that cannot be used, and only those")
     func marksProblems() throws {
-        try fixture.model.update { $0.addingShortcut(Shortcut(name: "Bad", keys: "l", action: "light.toggle")) }
+        let bad = Shortcut(name: "Bad", keys: "l", action: "light.toggle")
+        try fixture.model.update { $0.addingShortcut(bad).addingShortcut() }
         func warning(_ row: Int) throws -> NSImageView {
             let cell = try #require(pane.table.view(atColumn: 1, row: row, makeIfNecessary: true))
             return try #require(cell.subviews.first?.subviews.compactMap { $0 as? NSImageView }.first)
         }
         #expect(try warning(0).isHidden)
-        #expect(try !warning(2).isHidden)
+        for row in [2, 3] { #expect(try !warning(row).isHidden) }
     }
 
-    @Test("adding first saves the field being edited")
-    func addSavesOpenField() {
-        window.makeFirstResponder(pane.editor.nameField)
-        pane.editor.nameField.currentEditor()?.string = "Renamed"
-        pane.add()
-        #expect(savedNames == ["Renamed", "Movie", ""])
-    }
-
-    @Test("an open edit goes to the shortcut it belongs to, not to the one selected next")
-    func selectionSavesOpenField() {
-        window.makeFirstResponder(pane.editor.nameField)
-        pane.editor.nameField.currentEditor()?.string = "Renamed"
-        pane.table.selectRowIndexes([1], byExtendingSelection: false)
-        window.makeFirstResponder(nil)
-        #expect(savedNames == ["Renamed", "Movie"])
-        #expect(pane.editor.nameField.stringValue == "Movie")
-    }
-
-    @Test("the checkbox switches a shortcut off, also while its name is being typed")
+    @Test("the checkbox switches a shortcut off, and leaves alone broken data and a name that is being typed")
     func togglesEnabled() throws {
         startTyping("Typed", into: pane.editor.nameField, in: window)
-        let checkbox = try #require(pane.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSButton)
-        checkbox.performClick(nil)
+        try pane.clickCheckbox(inRow: 0)
         #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
         #expect(fixture.hotKeys.registered == ["ctrl+opt+m"])
         #expect(pane.editor.statusNote.isHidden)
-        window.makeFirstResponder(nil)
+
+        typeData("{broken")
         #expect(savedNames == ["Typed", "Movie"])
-        #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
+        for isEnabled in [true, false] {
+            try pane.clickCheckbox(inRow: 0)
+            #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [isEnabled, true])
+            #expect(pane.editor.dataView.string == "{broken")
+            #expect(pane.editor.statusNote.stringValue.contains("Not valid JSON"))
+        }
     }
 
     /// Types into the data field and leaves it.
@@ -183,39 +153,41 @@ struct ShortcutsPaneTests {
         #expect(fixture.saved?.shortcuts.first?.data == ["transition": .integer(3)])
     }
 
-    @Test("the checkbox leaves broken data and its message alone")
-    func togglesWithBrokenData() throws {
-        typeData("{broken")
-        let checkbox = try #require(pane.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSButton)
-        checkbox.performClick(nil)
-        #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
-        #expect(pane.editor.dataView.string == "{broken")
-        #expect(pane.editor.statusNote.stringValue.contains("Not valid JSON"))
-    }
-
     @Test("does not run with other data than the form shows")
     func brokenDataBlocksRun() {
         #expect(pane.editor.runButton.isEnabled)
         typeData("{broken")
         #expect(!pane.editor.runButton.isEnabled)
 
-        window.makeFirstResponder(pane.editor.dataView)
-        pane.editor.dataView.string = "{}"
-        window.makeFirstResponder(nil)
+        typeData("{}")
         #expect(pane.editor.runButton.isEnabled)
+        var runs = 0
+        pane.editor.onRun = { _ in runs += 1 }
         window.makeFirstResponder(pane.editor.dataView)
         pane.editor.dataView.string = "{broken"
         pane.editor.runButton.performClick(nil)
-        #expect(fixture.model.lastOutcome == nil)
-        #expect(fixture.transport.requests.isEmpty)
+        #expect(runs == 0)
     }
 
-    @Test("going to another shortcut saves the open edit and shows the other one")
+    @Test("going to another shortcut saves the open edit where it belongs, and shows the other one")
     func selectsNext() throws {
+        // At first the form shows the first one, unlocked.
+        #expect(pane.editor.recorder.keys == "ctrl+opt+l")
+        #expect(pane.editor.entityField.stringValue == "light.desk")
+        #expect(pane.editor.dataView.isEditable)
         startTyping("Typed", into: pane.editor.nameField, in: window)
         try pressDownArrow(in: pane.table)
         #expect(savedNames == ["Typed", "Movie"])
         #expect(pane.table.selectedRow == 1)
+        #expect(pane.editor.nameField.stringValue == "Movie")
+        #expect(pane.editor.recorder.keys == "ctrl+opt+m")
+
+        // Assistive software may select a row without asking first, as code does.
+        pane.select(0)
+        startTyping("Again", into: pane.editor.nameField, in: window)
+        pane.table.selectRowIndexes([1], byExtendingSelection: false)
+        window.makeFirstResponder(nil)
+        #expect(savedNames == ["Again", "Movie"])
         #expect(pane.editor.nameField.stringValue == "Movie")
     }
 
@@ -233,14 +205,20 @@ struct ShortcutsPaneTests {
     func keepsBrokenData() throws {
         answers.discard = false
         typeData("{broken")
-        try pressDownArrow(in: pane.table)
-        pane.table.deselectAll(nil)
-        pane.table.selectRowIndexes([1], byExtendingSelection: false)
-        pane.add()
-        pane.select(1)
-        #expect(answers.asked == Array(repeating: "Desk", count: 5))
+        let waysOut: [(String, () throws -> Void)] = [
+            ("arrow key", { try pressDownArrow(in: pane.table) }),
+            ("no selection", { pane.table.deselectAll(nil) }),
+            ("another row", { pane.table.selectRowIndexes([1], byExtendingSelection: false) }),
+            ("a new shortcut", { pane.add() }),
+            ("selection by the app", { pane.select(1) }),
+        ]
+        for (way, leave) in waysOut {
+            answers.asked = []
+            try leave()
+            #expect(answers.asked == ["Desk"], "\(way)")
+            #expect(pane.table.selectedRow == 0, "\(way)")
+        }
         #expect(savedNames == ["Desk", "Movie"])
-        #expect(pane.table.selectedRow == 0)
         #expect(pane.editor.dataView.string == "{broken")
         #expect(window.firstResponder === pane.editor.dataView)
     }
@@ -258,6 +236,8 @@ struct ShortcutsPaneTests {
     @Test("broken data never follows to another shortcut")
     func discardsBrokenData() {
         pane.add()
+        // The cursor goes to the name even if it was in no field before.
+        #expect(pane.editor.nameField.isBeingEdited)
         typeData("{broken")
         pane.add()
         #expect(answers.asked == ["Untitled shortcut"])
@@ -279,21 +259,16 @@ struct ShortcutsPaneTests {
         #expect(data.undoManager?.canUndo == false)
         #expect(fixture.saved?.shortcuts.map(\.data) == [["a": .integer(1)], [:]])
 
+        pane.add()
+        window.makeFirstResponder(data)
         data.insertText("typed", replacementRange: NSRange(location: 0, length: 0))
         data.undoManager?.undo()
         #expect(data.string.isEmpty)
-    }
 
-    @Test("undo does not carry over to a shortcut with the same data")
-    func undoWithSameData() {
-        let data = pane.editor.dataView
-        window.makeFirstResponder(data)
-        data.insertText(" ", replacementRange: NSRange(location: 0, length: 0))
-        data.insertText("", replacementRange: NSRange(location: 0, length: 1))
-        #expect(data.undoManager?.canUndo == true)
+        // The next one has the same data, so the text stays as it is. Its steps are forgotten nevertheless.
+        #expect(data.undoManager?.canRedo == true)
         pane.select(1)
-        window.makeFirstResponder(data)
-        #expect(data.undoManager?.canUndo == false)
+        #expect(data.undoManager?.canRedo == false)
     }
 
     @Test("data is typed as is, without typographic quotes")
@@ -302,18 +277,11 @@ struct ShortcutsPaneTests {
         #expect(!pane.editor.dataView.isAutomaticDashSubstitutionEnabled)
     }
 
-    @Test("runs the selected shortcut and shows the result")
-    func runsNow() async {
-        pane.editor.runButton.performClick(nil)
-        #expect(await eventually { pane.editor.statusNote.stringValue == "Done." })
-        #expect(fixture.transport.requests.map(\.url?.path) == ["/api/services/light/toggle"])
-    }
-
-    @Test("runs what the form shows, including a field that is still being typed in")
+    @Test("runs what the form shows, including a field that is still being typed in, and shows the result")
     func runSavesInput() async {
         startTyping("light.turn_off", into: pane.editor.actionField, in: window)
         pane.editor.runButton.performClick(nil)
-        #expect(await eventually { !fixture.transport.requests.isEmpty })
+        #expect(await eventually { pane.editor.statusNote.stringValue == "Done." })
         #expect(fixture.transport.requests.map(\.url?.path) == ["/api/services/light/turn_off"])
     }
 
@@ -336,7 +304,8 @@ struct ShortcutsPaneTests {
         pane.editor.runButton.performClick(nil)
         #expect(await eventually { pane.editor.statusNote.stringValue.hasPrefix("The action failed") })
 
-        pane.select(1)
+        // The first selection in this list, made without asking, as assistive software may do it.
+        pane.table.selectRowIndexes([1], byExtendingSelection: false)
         #expect(pane.editor.statusNote.isHidden)
         pane.select(0)
         #expect(!pane.editor.statusNote.isHidden)

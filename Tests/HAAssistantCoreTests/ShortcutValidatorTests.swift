@@ -53,6 +53,7 @@ struct ShortcutValidatorTests {
             .missingKeys, .invalidKeys(.missingKey), .needsModifier, .duplicateKeys(usedBy: "X"), .missingAction,
             .invalidAction("x"), .invalidEntity("x"), .usedBySystem, .registrationFailed,
         ]
+        #expect(problems.allSatisfy { !$0.message.isEmpty })
         #expect(Set(problems.map(\.message)).count == problems.count)
         #expect(ShortcutProblem.duplicateKeys(usedBy: "X").message.contains("X"))
     }

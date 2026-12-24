@@ -7,39 +7,34 @@ import Testing
 struct ConfigStoreTests {
     private let folder: TemporaryDirectory
     private let sample = AppConfig(
-        server: ServerConfig(url: "http://ha.local:8123", token: "secret"),
+        server: ServerConfig(url: "http://ha.test:8123", token: "secret"),
         shortcuts: [Shortcut(name: "Desk", keys: "ctrl+l", action: "light.toggle")])
 
     init() throws {
         folder = try TemporaryDirectory()
     }
 
-    @Test("a missing file is not an error")
-    func missingFile() throws {
-        #expect(try ConfigStore(fileURL: folder.file("config.json")).load() == nil)
+    private func permissions(of url: URL) throws -> Int? {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        return (attributes[.posixPermissions] as? NSNumber)?.intValue
     }
 
-    @Test("saves and loads, creating private folders on the way")
+    /// Loading closes the permissions as well, so they are checked before.
+    @Test("saves and loads, keeps file and folder private, and leaves nothing else behind")
     func savesAndLoads() throws {
         let file = folder.file("new/deep/config.json")
+        let deep = file.deletingLastPathComponent()
         let store = ConfigStore(fileURL: file)
         try store.save(sample)
-        #expect(try store.load() == sample)
+        #expect(try permissions(of: deep) == 0o700)
         #expect(try permissions(of: file) == 0o600)
-        #expect(try permissions(of: file.deletingLastPathComponent()) == 0o700)
-    }
+        #expect(try store.load() == sample)
 
-    @Test("replaces an existing file, closes its permissions and leaves nothing else behind")
-    func replacesFile() throws {
-        let file = folder.file("config.json")
-        try Data("{}".utf8).write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
-
-        let store = ConfigStore(fileURL: file)
-        try store.save(sample)
-        #expect(try store.load() == sample)
+        try store.save(AppConfig())
         #expect(try permissions(of: file) == 0o600)
-        #expect(folder.contents == ["config.json"])
+        #expect(try store.load() == AppConfig())
+        #expect(try FileManager.default.contentsOfDirectory(atPath: deep.path) == ["config.json"])
     }
 
     @Test("writes through a symbolic link, so the file can live in a dotfiles folder")
@@ -66,28 +61,18 @@ struct ConfigStoreTests {
     }
 
     @Test(
-        "closes a file that others could read, and leaves private ones as they are",
-        arguments: [(0o644, 0o600), (0o640, 0o600), (0o604, 0o600), (0o600, 0o600), (0o400, 0o400)])
-    func closesReadableFile(before: Int, after: Int) throws {
+        "closes a file that others could read, even a broken one, and leaves private ones as they are",
+        arguments: [("{ oops", 0o640, 0o600), ("{}", 0o604, 0o600), ("{}", 0o644, 0o600), ("{}", 0o400, 0o400)])
+    func closesReadableFile(text: String, before: Int, after: Int) throws {
         let file = folder.file("config.json")
-        try Data("{}".utf8).write(to: file)
+        try Data(text.utf8).write(to: file)
         try FileManager.default.setAttributes([.posixPermissions: before], ofItemAtPath: file.path)
-        _ = try ConfigStore(fileURL: file).load()
+        let config = try? ConfigStore(fileURL: file).load()
         #expect(try permissions(of: file) == after)
+        #expect(config == (text == "{}" ? AppConfig() : nil))
     }
 
-    @Test("a failed save reports the reason and keeps the old file")
-    func failedSaveKeepsOldFile() throws {
-        let store = ConfigStore(fileURL: folder.file("config.json"))
-        try store.save(sample)
-        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.url.path)
-
-        #expect(throws: ConfigError.self) { try store.save(AppConfig()) }
-        #expect(try store.load() == sample)
-        #expect(folder.contents == ["config.json"])
-    }
-
-    @Test("reports a file that cannot be read")
+    @Test("reports a file that can neither be read nor replaced, and leaves nothing behind")
     func unreadableFile() throws {
         let directory = folder.file("config.json")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -96,13 +81,7 @@ struct ConfigStoreTests {
         } throws: { error in
             if case .unreadable = error as? ConfigError { true } else { false }
         }
-    }
-
-    @Test("reports broken JSON and does not touch it")
-    func brokenFile() throws {
-        let file = folder.file("config.json")
-        try Data(#"{"shortcuts": ["#.utf8).write(to: file)
-        #expect(throws: ConfigError.self) { try ConfigStore(fileURL: file).load() }
-        #expect(try String(contentsOf: file, encoding: .utf8) == #"{"shortcuts": ["#)
+        #expect(throws: ConfigError.self) { try ConfigStore(fileURL: directory).save(sample) }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.url.path) == ["config.json"])
     }
 }

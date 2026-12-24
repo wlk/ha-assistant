@@ -21,14 +21,11 @@ struct KeyEventTests {
         #expect(Modifiers(carbon: carbon) == modifiers)
     }
 
-    @Test("ignores flags that are not shortcut modifiers")
-    func irrelevantFlags() {
-        #expect(Modifiers([.capsLock, .function, .numericPad, .command]) == .command)
-    }
-
-    @Test("reads a combination from a key event")
+    @Test("reads a combination from a key event, and ignores flags that are not shortcut modifiers")
     func readsEvent() throws {
-        #expect(KeyCombo(try keyEvent(kVK_ANSI_L, [.control, .option]))?.configString == "ctrl+opt+l")
+        let flags: NSEvent.ModifierFlags = [.control, .option, .capsLock, .function, .numericPad]
+        #expect(KeyCombo(try keyEvent(kVK_ANSI_L, flags))?.configString == "ctrl+opt+l")
+        #expect(Modifiers([.command, .capsLock, .function, .numericPad]) == .command)
         #expect(KeyCombo(try keyEvent(kVK_CapsLock, [])) == nil)
     }
 

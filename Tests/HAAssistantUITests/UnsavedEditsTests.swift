@@ -9,23 +9,28 @@ import Testing
 /// must not get lost, whatever is done next in the settings window.
 @Suite("Settings: edits that cannot be saved")
 struct UnsavedEditsTests {
+    /// Answers for the user when edits would be lost.
+    private final class Answers {
+        var discard = false
+        var reasons: [ConfigError?] = []
+    }
+
     private let fixture: ModelFixture
     private let controller: SettingsWindowController
     private let window: NSWindow
     private let tabs: NSTabViewController
     private let general: GeneralPane
     private let shortcuts: ShortcutsPane
-    private let questions = Counter()
-    private let discards = Counter()
+    private let answers = Answers()
 
     init() throws {
         fixture = try ModelFixture(.sample)
         shortcuts = ShortcutsPane(model: fixture.model)
         controller = SettingsWindowController(
             model: fixture.model, shortcutsPane: shortcuts, sounds: FakeSounds(),
-            confirmLoss: { [questions, discards] _ in
-                questions.value += 1
-                return discards.value > 0
+            confirmLoss: { [answers] reason in
+                answers.reasons.append(reason)
+                return answers.discard
             },
             onClose: {})
         window = try #require(controller.window)
@@ -47,62 +52,33 @@ struct UnsavedEditsTests {
         type(text, into: shortcuts.editor.nameField, in: window)
     }
 
-    private func expectNoWarning() {
+    private func expectNoWarning(sourceLocation: SourceLocation = #_sourceLocation) {
         for note in [general.configNote, shortcuts.configNote, shortcuts.editor.statusNote] {
-            #expect(note.isHidden, "\(note.stringValue)")
+            #expect(note.isHidden, "\(note.stringValue)", sourceLocation: sourceLocation)
         }
-        #expect(!fixture.model.hasUnsavedEdits)
+        #expect(!fixture.model.hasUnsavedEdits, sourceLocation: sourceLocation)
     }
 
-    @Test("several edits to a shortcut are saved together with the next one")
-    func sameShortcut() throws {
-        try fixture.folder.setLocked(true)
-        typeName("Typed")
-        type("light.turn_on", into: shortcuts.editor.actionField, in: window)
-        #expect(shortcuts.configNote.stringValue.contains("cannot be saved"))
-        #expect(shortcuts.editor.nameField.stringValue == "Typed")
-        #expect(savedNames == ["Desk", "Movie"])
-
-        try fixture.folder.setLocked(false)
-        type("light.kitchen", into: shortcuts.editor.entityField, in: window)
-        let saved = try #require(fixture.saved?.shortcuts.first)
-        #expect(saved.name == "Typed")
-        #expect(saved.action == "light.turn_on")
-        #expect(saved.entityIDs == ["light.kitchen"])
-        expectNoWarning()
-    }
-
-    @Test("so are the settings under General")
+    @Test("several edits under General are saved together with the next one, also if that is made elsewhere")
     func generalSettings() throws {
+        expectNoWarning()
         try fixture.folder.setLocked(true)
-        typeAddress("http://typed.test")
+        typeAddress("https://typed.test")
+        type("new-token", into: general.tokenField, in: window)
         general.loginCheckbox.performClick(nil)
         #expect(general.configNote.stringValue.contains("cannot be saved"))
         #expect(fixture.saved == .sample)
 
         try fixture.folder.setLocked(false)
-        type("new-token", into: general.tokenField, in: window)
-        #expect(fixture.saved?.server == ServerConfig(url: "http://typed.test", token: "new-token"))
-        #expect(fixture.saved?.launchAtLogin == true)
-        expectNoWarning()
-    }
-
-    @Test("an edit in one pane is saved together with one in the other", arguments: [true, false])
-    func acrossPanes(generalFirst: Bool) throws {
-        let edits = [{ typeAddress("http://typed.test") }, { typeName("Typed") }]
-        let (first, second) = generalFirst ? (edits[0], edits[1]) : (edits[1], edits[0])
-        try fixture.folder.setLocked(true)
-        first()
-        try fixture.folder.setLocked(false)
-        second()
-        #expect(fixture.saved?.server.url == "http://typed.test")
+        typeName("Typed")
         #expect(savedNames == ["Typed", "Movie"])
-        #expect(general.addressField.stringValue == "http://typed.test")
-        #expect(shortcuts.editor.nameField.stringValue == "Typed")
+        #expect(fixture.saved?.server == ServerConfig(url: "https://typed.test", token: "new-token"))
+        #expect(fixture.saved?.launchAtLogin == true)
+        #expect(general.addressField.stringValue == "https://typed.test")
         expectNoWarning()
     }
 
-    @Test("typing the old text again takes the edit back")
+    @Test("typing the old text again takes that edit back, and no other")
     func takenBack() throws {
         try fixture.folder.setLocked(true)
         typeAddress("http://typed.test")
@@ -111,10 +87,15 @@ struct UnsavedEditsTests {
         typeName("Desk")
         #expect(!fixture.model.hasUnsavedEdits)
 
+        general.loginCheckbox.performClick(nil)
+        typeAddress("http://typed.test")
+        typeAddress("http://ha.test:8123")
+
         try fixture.folder.setLocked(false)
         tabs.selectedTabViewItemIndex = 0
         type("new-token", into: general.tokenField, in: window)
-        #expect(fixture.saved == AppConfig.sample.setting(\.server.token, to: "new-token"))
+        let kept = AppConfig.sample.setting(\.launchAtLogin, to: true)
+        #expect(fixture.saved == kept.setting(\.server.token, to: "new-token"))
         expectNoWarning()
     }
 
@@ -122,6 +103,8 @@ struct UnsavedEditsTests {
     func selectingOthers() throws {
         try fixture.folder.setLocked(true)
         typeName("First")
+        type("light.kitchen", into: shortcuts.editor.entityField, in: window)
+        #expect(shortcuts.configNote.stringValue.contains("cannot be saved"))
         shortcuts.select(1)
         #expect(shortcuts.editor.nameField.stringValue == "Movie")
         typeName("Second")
@@ -132,6 +115,7 @@ struct UnsavedEditsTests {
         type("light.turn_on", into: shortcuts.editor.actionField, in: window)
         #expect(savedNames == ["First", "Second"])
         #expect(fixture.saved?.shortcuts.map(\.action) == ["light.turn_on", "scene.turn_on"])
+        #expect(fixture.saved?.shortcuts.map(\.entityIDs) == [["light.kitchen"], ["scene.movie"]])
         expectNoWarning()
     }
 
@@ -144,8 +128,7 @@ struct UnsavedEditsTests {
             shortcuts.add()
             #expect(shortcuts.table.selectedRow == 2)
         } else {
-            let checkbox = try #require(shortcuts.table.view(atColumn: 0, row: 0, makeIfNecessary: true) as? NSButton)
-            checkbox.performClick(nil)
+            try shortcuts.clickCheckbox(inRow: 0)
             #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
         }
         #expect(savedNames == (isAdding ? ["Typed", "Movie", ""] : ["Typed", "Movie"]))
@@ -160,6 +143,7 @@ struct UnsavedEditsTests {
         try fixture.folder.setLocked(false)
         typeAddress("http://typed.test")
         #expect(savedNames == ["Typed", "Movie"])
+        expectNoWarning()
 
         try fixture.folder.setLocked(true)
         typeName("Again")
@@ -170,33 +154,34 @@ struct UnsavedEditsTests {
         expectNoWarning()
     }
 
-    @Test("asks before the window closes, and saves nothing that was discarded", arguments: [0, 1])
+    @Test("asks before the window closes, each time, and saves nothing that was discarded", arguments: [0, 1])
     func closing(tab: Int) throws {
-        #expect(controller.windowShouldClose(window))
-        #expect(questions.value == 0)
-
         tabs.selectedTabViewItemIndex = tab
         try fixture.folder.setLocked(true)
         startTyping("typed", into: tab == 0 ? general.tokenField : shortcuts.editor.nameField, in: window)
         #expect(!controller.windowShouldClose(window))
         #expect(tabs.selectedTabViewItemIndex == tab)
-        discards.value = 1
+        answers.discard = true
         #expect(controller.windowShouldClose(window))
-        #expect(questions.value == 2)
+        #expect(answers.reasons.compactMap(\.self).count == 2)
 
         try fixture.folder.setLocked(false)
-        try fixture.model.update { $0 }
-        #expect(fixture.saved == .sample)
+        try fixture.model.update { $0.setting(\.launchAtLogin, to: true) }
+        #expect(fixture.saved == AppConfig.sample.setting(\.launchAtLogin, to: true))
     }
 
-    @Test("closing the window tries again before it asks")
+    @Test("closing the window saves the open field, and what could not be saved before, without a question")
     func closingSaves() throws {
+        startTyping("typed", into: general.tokenField, in: window)
+        #expect(controller.windowShouldClose(window))
+        #expect(fixture.saved?.server.token == "typed")
+
         try fixture.folder.setLocked(true)
         typeName("Typed")
         try fixture.folder.setLocked(false)
         #expect(controller.windowShouldClose(window))
         #expect(savedNames == ["Typed", "Movie"])
-        #expect(questions.value == 0)
+        #expect(answers.reasons.isEmpty)
     }
 
     @Test("the question names the reason")

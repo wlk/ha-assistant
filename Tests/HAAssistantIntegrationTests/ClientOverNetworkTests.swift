@@ -1,4 +1,3 @@
-import Foundation
 import MockHomeAssistant
 import Testing
 
@@ -41,22 +40,13 @@ struct ClientOverNetworkTests {
         #expect(server.calls.isEmpty)
     }
 
-    @Test("a wrong token runs nothing")
-    func wrongToken() async throws {
-        await #expect(throws: HomeAssistantError.unauthorized) {
-            try await client(token: "wrong").call(ServiceCall(toggle))
-        }
-        #expect(server.calls.isEmpty)
-    }
-
     @Test("gives up after the configured time and does not send again")
     func timesOut() async throws {
+        // Sooner than the default timeout of 10 seconds. A client that ignored the configured one would succeed.
         server.respond(to: "/api/services/light/toggle", with: MockResponse(delay: .seconds(3)))
-        let start = ContinuousClock.now
         await #expect(throws: HomeAssistantError.noAnswer) {
-            try await client(timeout: 0.3).call(ServiceCall(toggle))
+            try await client(timeout: 1).call(ServiceCall(toggle))
         }
-        #expect(ContinuousClock.now - start < .seconds(2))
         #expect(server.calls.count == 1)
     }
 
@@ -82,6 +72,23 @@ struct ClientOverNetworkTests {
         }
     }
 
+    @Test("tells what is wrong with the token, the action or the entity, even if Home Assistant reports success")
+    func refusals() async throws {
+        await #expect(throws: HomeAssistantError.unauthorized) {
+            try await client(token: "wrong").call(ServiceCall(toggle))
+        }
+        #expect(server.calls.isEmpty)
+        await #expect(throws: HomeAssistantError.rejected(nil)) {
+            try await client().call(ServiceCall(Shortcut(action: "light.togle")))
+        }
+        await #expect(throws: HomeAssistantError.entityNotFound("light.dsk")) {
+            try await client().call(ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.dsk"])))
+        }
+        await #expect(throws: HomeAssistantError.entityUnavailable("light.garage")) {
+            try await client().call(ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.garage"])))
+        }
+    }
+
     @Test("sends once even if the connection drops after the request was read")
     func droppedConnection() async throws {
         server.respond(to: "/api/services/light/toggle", with: .dropped)
@@ -93,24 +100,11 @@ struct ClientOverNetworkTests {
     func neverConnected() async throws {
         let port = try DeafPort()
         await #expect(throws: HomeAssistantError.cannotConnect) {
-            try await client(port.origin, timeout: 0.5).call(ServiceCall(toggle))
+            try await client(port.origin, timeout: 0.1).call(ServiceCall(toggle))
         }
-    }
-
-    @Test("does not report success for an entity Home Assistant skipped")
-    func skippedEntities() async throws {
-        await #expect(throws: HomeAssistantError.entityNotFound("light.dsk")) {
-            try await client().call(ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.dsk"])))
-        }
-        await #expect(throws: HomeAssistantError.entityUnavailable("light.garage")) {
-            try await client().call(ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.garage"])))
-        }
-    }
-
-    @Test("reports an unknown action")
-    func unknownAction() async throws {
-        await #expect(throws: HomeAssistantError.rejected(nil)) {
-            try await client().call(ServiceCall(Shortcut(action: "light.togle")))
+        // Nothing listens on port 1, so macOS refuses the connection.
+        await #expect(throws: HomeAssistantError.cannotConnect) {
+            try await client("http://127.0.0.1:1").call(ServiceCall(toggle))
         }
     }
 
@@ -121,12 +115,5 @@ struct ClientOverNetworkTests {
             try await client(secure).call(ServiceCall(toggle))
         }
         #expect(server.calls.isEmpty)
-    }
-
-    @Test("reports a server that is not there")
-    func reportsMissingServer() async throws {
-        server.stop()
-        try await Task.sleep(for: .milliseconds(50))
-        await #expect(throws: HomeAssistantError.cannotConnect) { try await client().call(ServiceCall(toggle)) }
     }
 }

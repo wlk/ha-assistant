@@ -39,14 +39,6 @@ struct DevelopmentGuardTests {
         #expect(try await send(to: url, allowing: origin) == 0)
     }
 
-    @Test("names the blocked destination")
-    func reportsDestination() async {
-        let transport = GuardedTransport(allowedOrigin: nil, wrapping: StubTransport())
-        await #expect(throws: HomeAssistantError.blockedInDevelopment("http://ha.invalid:8123")) {
-            try await transport.send(URLRequest(url: URL(string: "http://ha.invalid:8123/api/")!))
-        }
-    }
-
     @Test("naming a mock server switches the guard on in every build")
     func guardOnRequest() {
         #expect(DefaultTransport.isGuarded(environment: [DefaultTransport.mockServerVariable: ""], isDebugBuild: false))
@@ -54,7 +46,7 @@ struct DevelopmentGuardTests {
         #expect(!DefaultTransport.isGuarded(environment: [:], isDebugBuild: false))
     }
 
-    @Test("test builds get the guarded transport by default")
+    @Test("test builds get the guarded transport by default, and it names the blocked destination")
     func defaultTransportIsGuarded() async {
         await #expect(throws: HomeAssistantError.blockedInDevelopment("http://ha.invalid:8123")) {
             try await DefaultTransport.make(environment: [:])

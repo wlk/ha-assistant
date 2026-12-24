@@ -20,20 +20,14 @@ struct SystemSoundsTests {
         sounds = SystemSounds(folders: [user.url, missing, system.url]) { [beeps] in beeps.value += 1 }
         for file in [
             user.file("gong.caf"), user.file("Ping.wav"), user.file("notes.txt"), user.file(".hidden.aiff"),
-            system.file("Ping.aiff"), system.file("Basso.aiff"),
+            user.file("Alert.aiff"), user.file("none.wav"), system.file("Ping.aiff"), system.file("Basso.aiff"),
         ] {
             try Data().write(to: file)
         }
     }
 
-    @Test("lists every sound once, in alphabetical order, and nothing else")
+    @Test("lists every sound once, in alphabetical order, but no names that mean something else in the config file")
     func names() {
-        #expect(sounds.names == ["Basso", "gong", "Ping"])
-    }
-
-    @Test("leaves out names that mean something else in the config file")
-    func specialNames() throws {
-        for name in ["Alert.aiff", "none.wav"] { try Data().write(to: user.file(name)) }
         #expect(sounds.names == ["Basso", "gong", "Ping"])
     }
 

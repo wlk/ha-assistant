@@ -20,14 +20,16 @@ struct ConfigWatcherTests {
         try Data("{}".utf8).write(to: file)
     }
 
-    private func watch(_ url: URL) throws -> ConfigWatcher {
+    private func watch(_ url: URL) async throws -> ConfigWatcher {
+        // Otherwise events of the setup can arrive later and count as the change a test waits for.
+        try await Task.sleep(for: .milliseconds(100))
         let changes = changes
         return try #require(ConfigWatcher(fileURL: url) { changes.value += 1 })
     }
 
-    @Test("notices an edit in place, a replacement and a new file")
+    @Test("notices an edit in place, a replacement, a deletion and a new file")
     func noticesEveryKindOfChange() async throws {
-        let watcher = try watch(file)
+        let watcher = try await watch(file)
         defer { watcher.stop() }
 
         let handle = try FileHandle(forWritingTo: file)
@@ -39,7 +41,10 @@ struct ConfigWatcherTests {
         try ConfigStore(fileURL: file).save(AppConfig())
         #expect(await eventually { changes.value > seen })
 
+        seen = changes.value
         try FileManager.default.removeItem(at: file)
+        #expect(await eventually { changes.value > seen })
+
         seen = changes.value
         try Data("{}".utf8).write(to: file)
         #expect(await eventually { changes.value > seen })
@@ -52,47 +57,34 @@ struct ConfigWatcherTests {
             try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
             try Data("{}".utf8).write(to: place.appending(path: "config.json"))
         }
-        let watcher = try watch(current.appending(path: "config.json"))
+        let watcher = try await watch(current.appending(path: "config.json"))
         defer { watcher.stop() }
-        // Events of the setup above may still arrive.
-        try await Task.sleep(for: .seconds(1))
-        var seen = changes.value
         try FileManager.default.moveItem(at: current, to: folder.file("old"))
         try FileManager.default.moveItem(at: other, to: current)
-        #expect(await eventually { changes.value > seen })
+        #expect(await eventually { changes.value >= 1 })
 
-        try await Task.sleep(for: .seconds(1))
-        seen = changes.value
+        // Further events of the move arrive within the 0.2 seconds for which the watcher collects them.
+        try await Task.sleep(for: .milliseconds(400))
+        let seen = changes.value
         try Data(#"{"version":1}"#.utf8).write(to: current.appending(path: "config.json"))
         #expect(await eventually { changes.value > seen })
     }
 
-    @Test("follows a symbolic link to the real file")
-    func followsSymlink() async throws {
-        let elsewhere = try TemporaryDirectory()
-        let real = elsewhere.file("ha.json")
-        let link = folder.file("linked.json")
-        try Data("{}".utf8).write(to: real)
-        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
-
-        let watcher = try watch(link)
-        defer { watcher.stop() }
-        try Data(#"{"version":1}"#.utf8).write(to: real)
-        #expect(await eventually { changes.value >= 1 })
-    }
-
-    @Test("notices when the file a link leads to appears later", arguments: [true, false])
-    func followsDanglingLink(isAbsolute: Bool) async throws {
+    @Test(
+        "notices when the file a link leads to changes, or appears later",
+        arguments: [(true, true), (true, false), (false, false)])
+    func followsLink(isAbsolute: Bool, isThere: Bool) async throws {
         let elsewhere = try TemporaryDirectory()
         let real = elsewhere.file("ha.json")
         let link = folder.file("linked.json")
         let relative = "../\(elsewhere.url.lastPathComponent)/ha.json"
         try FileManager.default.createSymbolicLink(
             atPath: link.path, withDestinationPath: isAbsolute ? real.path : relative)
+        if isThere { try Data("{}".utf8).write(to: real) }
 
-        let watcher = try watch(link)
+        let watcher = try await watch(link)
         defer { watcher.stop() }
-        try Data("{}".utf8).write(to: real)
+        try Data(#"{"version":1}"#.utf8).write(to: real)
         #expect(await eventually { changes.value >= 1 })
     }
 
@@ -102,7 +94,7 @@ struct ConfigWatcherTests {
         let link = folder.file("linked.json")
         for place in [first, second] { try Data("{}".utf8).write(to: place.file("ha.json")) }
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: first.file("ha.json"))
-        let watcher = try watch(link)
+        let watcher = try await watch(link)
         defer { watcher.stop() }
 
         try FileManager.default.removeItem(at: link)
@@ -112,6 +104,7 @@ struct ConfigWatcherTests {
         let seen = changes.value
         #expect(
             await eventually {
+                // Written at each look, because the watcher may not have moved to the new place yet.
                 try? Data(#"{"version":1}"#.utf8).write(to: second.file("ha.json"))
                 return changes.value > seen
             })

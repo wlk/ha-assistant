@@ -4,38 +4,18 @@ import Testing
 
 @Suite("Key combinations")
 struct KeyComboTests {
-    @Test("parses modifiers and key")
-    func parsesCanonicalForm() throws {
-        let combo = try KeyCombo(parsing: "ctrl+opt+shift+cmd+l")
-        #expect(combo.key.name == "l")
-        #expect(combo.modifiers == [.control, .option, .shift, .command])
-    }
-
     @Test(
-        "accepts aliases, any case, any order and spaces",
+        "accepts other names and symbols, any case, any order and spaces",
         arguments: [
-            "ctrl+opt+l", "Control + Alt + L", "option+control+l", "⌃+⌥+l", " CTRL+OPTION+L ",
-        ])
-    func parsesAliases(text: String) throws {
-        let combo = try KeyCombo(parsing: text)
-        #expect(combo.configString == "ctrl+opt+l")
-    }
-
-    @Test("accepts command and shift aliases", arguments: ["cmd+shift+k", "command+⇧+k", "⌘+shift+K"])
-    func parsesCommandAliases(text: String) throws {
-        #expect(try KeyCombo(parsing: text).configString == "shift+cmd+k")
-    }
-
-    @Test(
-        "accepts punctuation characters as key names",
-        arguments: [
+            (" CONTROL + Alt + L ", "ctrl+opt+l"), ("option+control+l", "ctrl+opt+l"), ("⌃+⌥+l", "ctrl+opt+l"),
+            ("command+⇧+k", "shift+cmd+k"), ("⌘+k", "cmd+k"), ("CMD+K", "cmd+k"),
             ("cmd+-", "cmd+minus"), ("cmd+=", "cmd+equal"), ("cmd+[", "cmd+left_bracket"),
             ("cmd+]", "cmd+right_bracket"), ("cmd+\\", "cmd+backslash"), ("cmd+;", "cmd+semicolon"),
             ("cmd+'", "cmd+quote"), ("cmd+,", "cmd+comma"), ("cmd+.", "cmd+period"),
             ("cmd+/", "cmd+slash"), ("cmd+`", "cmd+grave"), ("cmd+esc", "cmd+escape"),
             ("cmd+enter", "cmd+return"), ("cmd+backspace", "cmd+delete"),
         ])
-    func parsesKeyAliases(text: String, canonical: String) throws {
+    func parsesAliases(text: String, canonical: String) throws {
         #expect(try KeyCombo(parsing: text).configString == canonical)
     }
 
@@ -55,18 +35,13 @@ struct KeyComboTests {
         #expect(throws: expected) { try KeyCombo(parsing: text) }
     }
 
-    @Test("every known key survives a round trip through its config text")
+    @Test("every known key survives a round trip through its config text and through its code")
     func roundTripsEveryKey() throws {
         for key in Key.all {
             let combo = KeyCombo(key: key, modifiers: [.command, .control])
             #expect(try KeyCombo(parsing: combo.configString) == combo, "\(key.name)")
+            #expect(Key.withCode(key.code) == key, "\(key.name)")
         }
-    }
-
-    @Test("key names and key codes are unique")
-    func keyTableIsUnambiguous() {
-        #expect(Set(Key.all.map(\.name)).count == Key.all.count)
-        #expect(Set(Key.all.map(\.code)).count == Key.all.count)
     }
 
     @Test("looks keys up by code")
@@ -95,7 +70,7 @@ struct KeyComboTests {
     @Test(
         "only combinations that do not swallow normal typing are usable globally",
         arguments: [
-            ("l", false), ("shift+l", false), ("space", false), ("shift+left", false),
+            ("l", false), ("shift+l", false), ("space", false), ("keypad_5", false), ("shift+left", false),
             // Option types letters on many layouts, such as "ł" in Polish and "@" in German.
             ("opt+l", false), ("opt+shift+l", false), ("opt+left", false),
             ("ctrl+l", true), ("cmd+l", true), ("ctrl+opt+l", true), ("cmd+shift+l", true),

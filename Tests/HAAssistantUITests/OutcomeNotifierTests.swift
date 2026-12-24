@@ -31,37 +31,21 @@ private final class FakeNotificationCenter: NotificationCenterConnecting {
 struct OutcomeNotifierTests {
     private let center = FakeNotificationCenter()
 
-    private func outcome(_ error: HomeAssistantError?) -> AppModel.Outcome {
-        AppModel.Outcome(shortcut: AppConfig.sample.shortcuts[0], error: error, date: .now)
-    }
-
-    @Test("says which shortcut failed and why, and leaves the sound to the app")
-    func content() async throws {
-        await OutcomeNotifier(center: center) {}.show(outcome(.unauthorized)).value
+    /// Others may see a locked screen, and an address can contain a password.
+    @Test(
+        "says which shortcut it was and how it ended, but names no address, and leaves the sound to the app",
+        arguments: [
+            (.unauthorized, HomeAssistantError.unauthorized.localizedDescription),
+            (.invalidAddress("https://me:hunter2@ha.test"), HomeAssistantError.invalidAddress("").discreetDescription),
+            (nil, "Done."),
+        ] as [(HomeAssistantError?, String)])
+    func content(error: HomeAssistantError?, body: String) async throws {
+        await OutcomeNotifier(center: center) {}.show(outcome(error)).value
         let content = try #require(center.posted.first).content
         #expect(content.title == "Desk")
-        #expect(content.body == HomeAssistantError.unauthorized.localizedDescription)
+        #expect(content.body == body)
         #expect(content.sound == nil)
         #expect(center.questions == [.alert])
-    }
-
-    @Test("says which shortcut worked")
-    func success() async throws {
-        await OutcomeNotifier(center: center) {}.show(outcome(nil)).value
-        let content = try #require(center.posted.first).content
-        #expect(content.title == "Desk")
-        #expect(content.body == "Done.")
-        #expect(content.sound == nil)
-    }
-
-    @Test("a success never takes the place of a failure, not even while macOS is still thinking about permission")
-    func keepsFailure() async {
-        let notifier = OutcomeNotifier(center: center) {}
-        let results = [notifier.show(outcome(.unauthorized)), notifier.show(outcome(nil))]
-        for result in results { await result.value }
-        #expect(
-            Set(center.posted.map(\.content.body)) == [HomeAssistantError.unauthorized.localizedDescription, "Done."])
-        #expect(Set(center.posted.map(\.identifier)).count == 2)
     }
 
     @Test("a new failure replaces the one before")
@@ -74,13 +58,20 @@ struct OutcomeNotifierTests {
         #expect(center.posted.last?.content.body == HomeAssistantError.notFound.localizedDescription)
     }
 
-    @Test("after a late yes to the permission prompt, only the latest failure is shown")
-    func lateAnswer() async {
+    @Test("of several failures at once only the latest is shown, and a success beside it", arguments: [false, true])
+    func severalAtOnce(isAnswerLate: Bool) async {
+        // With an answer at once, each task is done before the next one starts. With a late one, all of them ask first.
+        center.answer = { _ in
+            if isAnswerLate { await Task.yield() }
+            return true
+        }
         let notifier = OutcomeNotifier(center: center) {}
-        let failures = [notifier.show(outcome(.unauthorized)), notifier.show(outcome(.notFound))]
-        for failure in failures { await failure.value }
-        #expect(center.questions.count == 2)
-        #expect(center.posted.map(\.content.body) == [HomeAssistantError.notFound.localizedDescription])
+        let results = [.unauthorized, .notFound, nil].map { notifier.show(outcome($0)) }
+        for result in results { await result.value }
+        #expect(center.questions.count == 3)
+        #expect(center.posted.count == 2)
+        #expect(Set(center.posted.map(\.content.body)) == [HomeAssistantError.notFound.localizedDescription, "Done."])
+        #expect(Set(center.posted.map(\.identifier)).count == 2)
     }
 
     @Test("trying again while the permission prompt is open does not lose the failure")
@@ -93,18 +84,12 @@ struct OutcomeNotifierTests {
         }
         let notifier = OutcomeNotifier(center: center) {}
         let first = notifier.show(outcome(.unauthorized))
+        #expect(await eventually { center.questions.count == 1 })
         await notifier.show(outcome(.notFound)).value
         #expect(center.posted.isEmpty)
         user.yield(true)
         await first.value
         #expect(center.posted.map(\.content.body) == [HomeAssistantError.notFound.localizedDescription])
-    }
-
-    @Test("keeps passwords in addresses to itself, because others may see a locked screen")
-    func discreet() async {
-        let address = HomeAssistantError.invalidAddress("https://me:hunter2@ha.test")
-        await OutcomeNotifier(center: center) {}.show(outcome(address)).value
-        #expect(center.posted.map(\.content.body) == [address.discreetDescription])
     }
 
     @Test(
@@ -119,8 +104,8 @@ struct OutcomeNotifierTests {
 
     @Test("a click leads to the settings, and nothing is held back while the app is in front")
     func delegate() async throws {
-        let clicks = Counter()
-        let notifier = OutcomeNotifier(center: center) { clicks.value += 1 }
+        var clicks = 0
+        let notifier = OutcomeNotifier(center: center) { clicks += 1 }
         #expect(center.delegate === notifier)
         // Only macOS creates these. Empty ones will do, because nothing looks into them.
         func empty<Object: NSObject>(_ type: Object.Type) throws -> Object {
@@ -134,7 +119,7 @@ struct OutcomeNotifierTests {
             isAnswered.withLock { $0 = true }
         }
         #expect(isAnswered.withLock { $0 })
-        #expect(await eventually { clicks.value == 1 })
+        #expect(await eventually { clicks == 1 })
 
         let options = OSAllocatedUnfairLock<UNNotificationPresentationOptions>(initialState: [])
         delegate.userNotificationCenter?(system, willPresent: try empty(UNNotification.self)) { chosen in
@@ -152,6 +137,8 @@ struct OutcomeNotifierTests {
         let sounds = FakeSounds()
         let app = AppDelegate(model: fixture.model, sounds: sounds)
         app.launch(notifications: center)
+        // A question asked at launch would only come with the next task.
+        await Task {}.value
         #expect(center.questions.isEmpty)
 
         try fixture.hotKeys.press("ctrl+opt+m")

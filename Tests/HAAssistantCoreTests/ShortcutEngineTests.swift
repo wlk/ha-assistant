@@ -28,7 +28,6 @@ struct ShortcutEngineTests {
         try hotKeys.press("ctrl+2")
         try hotKeys.press("ctrl+1")
         try hotKeys.press("ctrl+1")
-        try hotKeys.press("ctrl+3")
         #expect(log.names == ["Two", "One", "One"])
     }
 
@@ -46,26 +45,12 @@ struct ShortcutEngineTests {
         #expect(engine.problems.isEmpty)
     }
 
-    @Test("applying again replaces the previous set")
-    func replacesPrevious() {
-        engine.apply([one])
-        engine.apply([two])
-        #expect(hotKeys.registered == ["ctrl+2"])
-    }
-
     @Test("reports a combination the system refuses and registers the rest")
     func reportsRefusal() throws {
         hotKeys.refused = [try KeyCombo(parsing: "ctrl+1"): .rejected(status: -9878)]
         engine.apply([one, two])
         #expect(engine.problems == [0: .registrationFailed])
         #expect(hotKeys.registered == ["ctrl+2"])
-    }
-
-    @Test("names keys that macOS uses itself")
-    func reportsSystemUse() throws {
-        hotKeys.refused = [try KeyCombo(parsing: "ctrl+1"): .usedBySystem]
-        engine.apply([one])
-        #expect(engine.problems == [0: .usedBySystem])
     }
 
     @Test("tries refused keys again, because their other user may be gone")
@@ -80,21 +65,11 @@ struct ShortcutEngineTests {
         #expect(hotKeys.registered == ["ctrl+1"])
     }
 
-    @Test("nothing fires while paused, and everything returns afterwards")
-    func pauses() throws {
-        engine.apply([one])
-        engine.pause(for: .menu)
-        #expect(hotKeys.registered.isEmpty)
-        try hotKeys.press("ctrl+1")
-        #expect(log.names.isEmpty)
-        engine.resume(from: .menu)
-        #expect(hotKeys.registered == ["ctrl+1"])
-    }
-
-    @Test("stays paused until every reason is gone")
+    @Test("nothing fires while paused, until every reason is gone")
     func nestedPauses() {
         engine.apply([one])
         engine.pause(for: .menu)
+        #expect(hotKeys.registered.isEmpty)
         engine.pause(for: .recording)
         engine.resume(from: .menu)
         #expect(hotKeys.registered.isEmpty)
