@@ -20,6 +20,8 @@ make format       # fixes most of what lint reports
 make dev          # debug build against a mock server that prints every action it receives
 make smoke        # builds the release bundle and checks that it launches, runs once, and quits
 make mutation     # Muter on HAAssistantCore, fails below a score of 95; slow
+make crap         # runs the tests, then lists functions with a CRAP score of 10 or more
+make dry          # lists code that is at least 80 % alike
 
 scripts/test.sh --filter ServerAddressTests            # one suite
 scripts/test.sh --filter ServerAddressTests/rejects    # one test
@@ -30,11 +32,14 @@ scripts/mutation-test.sh --files-to-mutate <file>      # mutation testing for on
 
 CI runs lint, coverage, smoke and mutation on every pull request.
 
+The skill `/ub-mode` in `.claude/skills/ub-mode` asks for `make crap` and `make dry`. Both only report. After
+`make coverage`, `scripts/quality.sh crap` gives the same list without running the tests again.
+
 ## Never reach a real home
 
 - Run tests with `scripts/test.sh` or `make`, never with plain `swift test`. The script adds the network sandbox
   (`scripts/loopback-only.sb`), and it notices when AppKit ends the test process early, which SwiftPM reports as a
-  success.
+  success. For the same reason, never start crapper yourself. It runs plain `swift test` unless told otherwise.
 - Run the app with `make dev`. Debug builds refuse every address except the loopback mock server named in
   `HA_ASSISTANT_MOCK_SERVER`, and port 8123 even there. Do not weaken `GuardedTransport` or the sandbox profile to
   get something to work.
