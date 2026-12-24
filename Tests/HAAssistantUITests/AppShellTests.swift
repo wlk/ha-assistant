@@ -7,12 +7,12 @@ import Testing
 
 @Suite("App shell")
 struct AppShellTests {
-    @Test("the settings window has both panes and is let go when closed")
+    @Test("the settings window has all panes and is let go when closed")
     func settingsWindow() throws {
         let closed = Counter()
         let controller = SettingsWindowController(model: try ModelFixture(.sample).model) { closed.value += 1 }
         let tabs = try #require(controller.window?.contentViewController as? NSTabViewController)
-        #expect(tabs.tabViewItems.map(\.label) == ["General", "Shortcuts"])
+        #expect(tabs.tabViewItems.map(\.label) == ["General", "Shortcuts", "Notifications"])
         controller.window?.close()
         #expect(closed.value == 1)
     }

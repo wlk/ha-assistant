@@ -62,7 +62,7 @@ extension SettingsWindowController {
     /// For tests in which nothing is asked about unsaved edits. A question fails the test.
     convenience init(model: AppModel, shortcutsPane: ShortcutsPane? = nil, onClose: @escaping () -> Void) {
         self.init(
-            model: model, shortcutsPane: shortcutsPane ?? ShortcutsPane(model: model),
+            model: model, shortcutsPane: shortcutsPane ?? ShortcutsPane(model: model), sounds: FakeSounds(),
             confirmLoss: { error in
                 Issue.record("Asked about unsaved edits after \(String(describing: error))")
                 return false
@@ -73,6 +73,16 @@ extension SettingsWindowController {
 
 final class Counter {
     var value = 0
+}
+
+/// Stands in for the sounds of macOS, so tests stay quiet.
+final class FakeSounds: SoundPlaying {
+    var names = ["Glass", "Hero"]
+    private(set) var played: [Sound] = []
+
+    func play(_ sound: Sound) {
+        played = played + [sound]
+    }
 }
 
 /// An app model on a temporary config file, with every connection to the outside replaced.
