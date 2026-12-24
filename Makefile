@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help app install dev test coverage mutation smoke lint format icon clean
+.PHONY: help app install dev test coverage mutation crap dry smoke lint format icon clean
 
 APPLICATIONS ?= /Applications
 SWIFT_FILES = Package.swift Sources Tests scripts
@@ -26,6 +26,12 @@ coverage: ## Run all tests and show which code they cover
 
 mutation: ## Check that the tests notice changes to the code
 	scripts/mutation-test.sh
+
+crap: coverage ## List functions that are complex and poorly tested
+	scripts/quality.sh crap
+
+dry: ## List code that looks alike
+	scripts/quality.sh dry
 
 smoke: app ## Start the finished app in a throwaway setup and check that it behaves
 	scripts/smoke-test.sh

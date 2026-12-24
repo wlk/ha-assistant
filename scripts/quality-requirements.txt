@@ -1,0 +1,10 @@
+# What crapper and dryer need. Used by scripts/quality.sh. The hashes are those of the files for Macs with Apple silicon.
+# Both tools fail with version 2 of the language pack: https://github.com/unclebob/crapper/issues/58
+tree-sitter==0.27.0 \
+    --hash=sha256:ace1eb2d1235827d4478faefac81ad42f9802ae7182921d45d6c04e4ea4f604d \
+    --hash=sha256:c55ffe41a33e4dfa1995f66489aab2e21112e16db3ebc2140f1efbbb26193c26 \
+    --hash=sha256:c0c37c91339c61f5fc19443f879e4ac7b627a4f1160f2bb0df5a2e068c8fe296 \
+    --hash=sha256:c1a2113437feee15352bfc5cbb0758fa0aeaae20c75e4f281655a885d0a061f1 \
+    --hash=sha256:ad52e16a0a66b13b7be2dcd9a14495d89ae02fe1e6ee62e471285a2737b041ac
+tree-sitter-language-pack==1.29.0 \
+    --hash=sha256:8af65bc25c689ab679b6d1ddaec518f8b6a3ea8a77b24b0d4b53e6f96d76f63f

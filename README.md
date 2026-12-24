@@ -135,6 +135,8 @@ make dev          # debug build against a mock server that prints every action i
 make test         # unit, integration and end-to-end tests
 make coverage     # tests plus line coverage, at least 80 %
 make mutation     # changes the code in many small ways and checks that the tests notice
+make crap         # lists functions that are complex and poorly tested
+make dry          # lists code that looks alike
 make smoke        # starts the finished app in a throwaway setup
 make lint
 ```
@@ -143,6 +145,8 @@ make lint
 the same Mac, named in `HA_ASSISTANT_MOCK_SERVER`. When that variable is set, release builds do the same. On top
 of that, all commands above that run the app or its tests do so in a sandbox. Its network ends at this Mac and
 leaves out port 8123, where a real Home Assistant would listen.
+
+`make crap` and `make dry` need Python 3.11 or later.
 
 [docs/DESIGN.md](docs/DESIGN.md) explains how the app is built and why.
 
