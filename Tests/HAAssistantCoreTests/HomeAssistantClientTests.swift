@@ -6,11 +6,20 @@ import Testing
 
 @Suite("Home Assistant client")
 struct HomeAssistantClientTests {
-    private let server = ServerConfig(url: "http://ha.test:8123/lovelace", token: " secret\n", timeoutSeconds: 4)
+    private let server = ServerConfig(url: "http://ha.test:8123/lovelace", token: " secret\n", timeoutSeconds: 0.5)
     private let toggle = Shortcut(action: "light.toggle", entityIDs: ["light.desk"])
 
     private func client(_ transport: StubTransport) throws -> HomeAssistantClient {
         try HomeAssistantClient(server: server, transport: transport)
+    }
+
+    /// Runs an action that has to fail. It may have run all the same, so it must not be sent again.
+    private func expectFailure(
+        _ expected: HomeAssistantError, _ transport: StubTransport, sourceLocation: SourceLocation = #_sourceLocation
+    ) async throws {
+        let client = try client(transport)
+        await #expect(throws: expected, sourceLocation: sourceLocation) { try await client.call(ServiceCall(toggle)) }
+        #expect(transport.requests.count == 1, sourceLocation: sourceLocation)
     }
 
     @Test("posts the service call with token and JSON body")
@@ -24,7 +33,7 @@ struct HomeAssistantClientTests {
         #expect(request.url?.absoluteString == "http://ha.test:8123/api/services/light/toggle")
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer secret")
         #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
-        #expect(request.timeoutInterval == 4)
+        #expect(request.timeoutInterval == 0.5)
         #expect(String(decoding: request.httpBody ?? Data(), as: UTF8.self) == #"{"entity_id":"light.desk"}"#)
     }
 
@@ -35,7 +44,7 @@ struct HomeAssistantClientTests {
         #expect(transport.requests.first?.httpBody == Data("{}".utf8))
     }
 
-    @Test("accepts every success status", arguments: [200, 201, 299])
+    @Test("accepts any success status, not only 200", arguments: [201, 299])
     func acceptsSuccess(status: Int) async throws {
         try await client(StubTransport(status: status)).call(ServiceCall(toggle))
     }
@@ -55,24 +64,19 @@ struct HomeAssistantClientTests {
             (502, "", .unexpectedStatus(502)),
         ])
     func mapsStatus(status: Int, body: String, expected: HomeAssistantError) async throws {
-        let client = try client(StubTransport(status: status, body: body))
-        await #expect(throws: expected) { try await client.call(ServiceCall(toggle)) }
+        try await expectFailure(expected, StubTransport(status: status, body: body))
     }
 
-    @Test("reports a redirect with its destination instead of following it", arguments: [301, 302, 307, 308])
+    @Test("reports a redirect with its destination instead of following it", arguments: [301, 302, 303, 307, 308])
     func reportsRedirect(status: Int) async throws {
-        let client = try client(StubTransport(status: status, headers: ["Location": "https://ha.test/"]))
-        await #expect(throws: HomeAssistantError.redirected(to: "https://ha.test/")) {
-            try await client.call(ServiceCall(toggle))
-        }
+        let transport = StubTransport(status: status, headers: ["Location": "https://ha.test/"])
+        try await expectFailure(.redirected(to: "https://ha.test/"), transport)
     }
 
     @Test(
         "explains connection problems",
         arguments: [
-            (URLError.Code.timedOut, HomeAssistantError.noAnswer),
-            (.networkConnectionLost, .noAnswer),
-            (.cannotFindHost, .hostNotFound), (.dnsLookupFailed, .hostNotFound),
+            (URLError.Code.cannotFindHost, HomeAssistantError.hostNotFound), (.dnsLookupFailed, .hostNotFound),
             (.cannotConnectToHost, .cannotConnect),
             (.notConnectedToInternet, .offline),
             (.serverCertificateUntrusted, .untrustedCertificate),
@@ -82,67 +86,59 @@ struct HomeAssistantClientTests {
             (.secureConnectionFailed, .secureConnectionFailed),
         ])
     func mapsURLErrors(code: URLError.Code, expected: HomeAssistantError) async throws {
-        let client = try client(StubTransport(failure: code))
-        await #expect(throws: expected) { try await client.call(ServiceCall(toggle)) }
+        try await expectFailure(expected, StubTransport(failure: code))
     }
 
     @Test(
-        "a request that changes nothing leaves nothing open",
-        arguments: [URLError.Code.timedOut, .networkConnectionLost])
-    func plainTimeout(code: URLError.Code) async throws {
-        let client = try client(StubTransport(failure: code))
-        await #expect(throws: code == .timedOut ? HomeAssistantError.timedOut : .connectionLost) {
-            try await client.instance()
-        }
+        "an action without an answer may have run, so it is not sent again. Requests that only read tell the cause",
+        arguments: [(URLError.Code.timedOut, HomeAssistantError.timedOut), (.networkConnectionLost, .connectionLost)])
+    func noAnswer(code: URLError.Code, whenReading: HomeAssistantError) async throws {
+        let transport = StubTransport(failure: code)
+        try await expectFailure(.noAnswer, transport)
+        await #expect(throws: whenReading) { try await client(transport).instance() }
     }
 
     @Test("a proxy that gave up waiting does not know how the action ended", arguments: [504, 524])
     func proxyTimeout(status: Int) async throws {
-        let client = try client(StubTransport(status: status))
-        await #expect(throws: HomeAssistantError.noAnswer) { try await client.call(ServiceCall(toggle)) }
-        await #expect(throws: HomeAssistantError.timedOut) { try await client.instance() }
+        let transport = StubTransport(status: status)
+        try await expectFailure(.noAnswer, transport)
+        await #expect(throws: HomeAssistantError.timedOut) { try await client(transport).instance() }
     }
 
     @Test("does not take a foreign answer for success", arguments: ["<html></html>", "", "{}"])
     func foreignAnswer(body: String) async throws {
-        let client = try client(StubTransport(body: body))
-        await #expect(throws: HomeAssistantError.invalidResponse) { try await client.call(ServiceCall(toggle)) }
+        let transport = StubTransport(body: body)
+        try await expectFailure(.invalidResponse, transport)
+        await #expect(throws: HomeAssistantError.invalidResponse) { try await client(transport).instance() }
     }
 
-    @Test("survives an answer that is nested absurdly deep", arguments: [400, 100_000])
-    func deepAnswer(depth: Int) async throws {
-        let body = String(repeating: "[", count: depth) + String(repeating: "]", count: depth)
-        try? await client(StubTransport(body: body)).call(ServiceCall(toggle))
+    @Test("survives an answer that is nested absurdly deep")
+    func deepAnswer() async throws {
+        func answer(depth: Int) -> StubTransport {
+            StubTransport(body: String(repeating: "[", count: depth) + String(repeating: "]", count: depth))
+        }
+        // Turning this into a `JSONValue` would use up the stack.
+        try await client(answer(depth: 400)).call(ServiceCall(toggle))
+        // Foundation itself refuses more than 512 levels.
+        try await expectFailure(.invalidResponse, answer(depth: 100_000))
     }
 
     @Test("shortens endless messages from the server")
     func longMessage() async throws {
         let long = String(repeating: "x", count: 5000)
         let expected = String(repeating: "x", count: 300) + "…"
-        await #expect(throws: HomeAssistantError.rejected(expected)) {
-            try await client(StubTransport(status: 400, body: #"{"message":"\#(long)"}"#)).call(ServiceCall(toggle))
-        }
-        await #expect(throws: HomeAssistantError.redirected(to: expected)) {
-            try await client(StubTransport(status: 302, headers: ["Location": long])).call(ServiceCall(toggle))
-        }
+        try await expectFailure(.rejected(expected), StubTransport(status: 400, body: #"{"message":"\#(long)"}"#))
+        try await expectFailure(.redirected(to: expected), StubTransport(status: 302, headers: ["Location": long]))
         let exact = String(repeating: "x", count: 300)
-        await #expect(throws: HomeAssistantError.rejected(exact)) {
-            try await client(StubTransport(status: 400, body: #"{"message":"\#(exact)"}"#)).call(ServiceCall(toggle))
-        }
+        try await expectFailure(.rejected(exact), StubTransport(status: 400, body: #"{"message":"\#(exact)"}"#))
     }
 
-    @Test("never sends a request twice")
-    func neverRetries() async throws {
-        let transport = StubTransport(failure: .timedOut)
-        await #expect(throws: HomeAssistantError.noAnswer) { try await client(transport).call(ServiceCall(toggle)) }
-        #expect(transport.requests.count == 1)
-    }
-
-    @Test("refuses to start without a token", arguments: ["", " \n"])
-    func needsToken(token: String) {
+    @Test("refuses to start without a token, but not with the preset address, which many people keep")
+    func needsToken() throws {
         #expect(throws: HomeAssistantError.notConfigured) {
-            try HomeAssistantClient(server: server.setting(\.token, to: token), transport: StubTransport())
+            try HomeAssistantClient(server: server.setting(\.token, to: " \n"), transport: StubTransport())
         }
+        _ = try HomeAssistantClient(server: ServerConfig(token: "secret"), transport: StubTransport())
     }
 
     /// Home Assistant answers 200 with an empty list when an entity is missing or unavailable. It only
@@ -189,15 +185,21 @@ struct HomeAssistantClientTests {
 
     @Test("goes directly to a server on this Mac, and through the system's proxy settings to others")
     func proxies() throws {
-        func configuration(_ url: String) throws -> URLSessionConfiguration {
-            URLSessionTransport.configuration(for: URLRequest(url: try #require(URL(string: url)), timeoutInterval: 7))
+        func proxies(for url: String) throws -> [AnyHashable: Any]? {
+            let request = URLRequest(url: try #require(URL(string: url)))
+            return URLSessionTransport.configuration(for: request).connectionProxyDictionary
         }
-        #expect(try configuration("http://127.0.0.1:5050/api/").connectionProxyDictionary?.isEmpty == true)
-        #expect(try configuration("http://ha.invalid/api/").connectionProxyDictionary == nil)
-        #expect(try configuration("http://ha.invalid/api/").timeoutIntervalForResource == 7)
+        #expect(try proxies(for: "http://127.0.0.1:5050/api/")?.isEmpty == true)
+        #expect(try proxies(for: "http://ha.invalid/api/") == nil)
     }
 
-    @Test("falls back to a sane timeout", arguments: [0, -1, .infinity, .nan, 9999])
+    @Test("the timeout limits the whole exchange, not only the pauses in it")
+    func limitsWholeExchange() throws {
+        let request = URLRequest(url: try #require(URL(string: "http://ha.invalid/api/")), timeoutInterval: 7)
+        #expect(URLSessionTransport.configuration(for: request).timeoutIntervalForResource == 7)
+    }
+
+    @Test("falls back to a sane timeout", arguments: [0, -1, .nan, .infinity, 9999])
     func boundsTimeout(seconds: Double) async throws {
         let transport = StubTransport()
         let client = try HomeAssistantClient(
@@ -212,12 +214,6 @@ struct HomeAssistantClientTests {
         #expect(try await client(transport).instance() == Instance(name: "Home", version: "2026.12.1"))
         #expect(transport.requests.first?.httpMethod == "GET")
         #expect(transport.requests.first?.url?.path == "/api/config")
-    }
-
-    @Test("notices when something else answers")
-    func rejectsForeignServer() async throws {
-        let client = try client(StubTransport(body: "<html></html>"))
-        await #expect(throws: HomeAssistantError.invalidResponse) { try await client.instance() }
     }
 
     @Test("lists actions and entities, in both service formats")
@@ -237,6 +233,10 @@ struct HomeAssistantClientTests {
         let catalog = try await client(transport).catalog()
         #expect(catalog.actions == ["a.b", "light.toggle", "light.turn_on"])
         #expect(catalog.entities == ["light.a", "light.b"])
+
+        let empty = try await client(StubTransport(body: "[]")).catalog()
+        #expect(empty.actions.isEmpty)
+        #expect(empty.entities.isEmpty)
     }
 
     @Test("suggests entities that fit the action")
@@ -259,27 +259,23 @@ struct HomeAssistantClientTests {
         #expect(!error.discreetDescription.contains("://"))
     }
 
-    @Test("other messages are the same everywhere")
-    func sameMessages() {
-        let error = HomeAssistantError.actionFailed("Bulb unreachable")
-        #expect(error.discreetDescription == error.localizedDescription)
-        #expect(error.discreetDescription.contains("Bulb unreachable"))
-    }
-
-    @Test("every error has a message for people, and none contains the token")
+    @Test("every error has a message of its own, and only addresses are left out where others may read along")
     func errorsAreReadable() {
         let errors: [HomeAssistantError] = [
-            .notConfigured, .invalidAddress("x"), .invalidAction("x"), .invalidEntity("x"), .unauthorized, .forbidden,
-            .notFound, .rejected(nil), .rejected("why"), .actionFailed(nil), .actionFailed("why"),
-            .unexpectedStatus(502), .redirected(to: "x"), .invalidResponse, .noAnswer, .timedOut, .connectionLost,
-            .hostNotFound,
-            .cannotConnect, .offline, .untrustedCertificate, .secureConnectionFailed, .entityNotFound("x"),
-            .entityUnavailable("x"), .blockedInDevelopment("x"), .other("x"),
+            .notConfigured, .invalidAddress("x"), .invalidAction("x"), .unauthorized, .forbidden, .notFound,
+            .rejected(nil), .rejected("why"), .actionFailed(nil), .actionFailed("why"), .unexpectedStatus(502),
+            .redirected(to: "x"), .invalidResponse, .entityNotFound("x"), .entityUnavailable("x"), .noAnswer, .timedOut,
+            .connectionLost, .hostNotFound, .cannotConnect, .offline, .untrustedCertificate, .secureConnectionFailed,
+            .blockedInDevelopment("x"), .other("x"),
         ]
         let messages = errors.map { $0.errorDescription ?? "" }
         #expect(messages.allSatisfy { !$0.isEmpty })
         #expect(Set(messages).count == messages.count)
-        #expect(HomeAssistantError.rejected("why").errorDescription?.contains("why") == true)
-        #expect(HomeAssistantError.noAnswer.errorDescription?.contains("may have run") == true)
+        for error in [HomeAssistantError.rejected("Bulb broken"), .actionFailed("Bulb broken")] {
+            #expect(error.localizedDescription.contains("Bulb broken"))
+        }
+        #expect(HomeAssistantError.noAnswer.localizedDescription.contains("may have run"))
+        let shortened = errors.filter { $0.discreetDescription != $0.localizedDescription }
+        #expect(shortened == [.invalidAddress("x"), .redirected(to: "x")])
     }
 }

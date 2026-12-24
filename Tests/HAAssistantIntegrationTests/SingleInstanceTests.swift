@@ -8,29 +8,17 @@ import Testing
 @MainActor
 @Suite("Single instance")
 struct SingleInstanceTests {
-    private final class Counter {
-        var value = 0
-    }
-
     private let name = "ha-assistant-tests.\(UUID().uuidString)"
 
     @Test("a second copy gives way, and the first one hears about it")
     func secondGivesWay() async throws {
-        let opened = Counter()
-        let first = try #require(SingleInstance(name: name) { opened.value += 1 })
+        var opened = 0
+        let first = try #require(SingleInstance(name: name) { opened += 1 })
         #expect(SingleInstance(name: name) {} == nil)
-        #expect(await eventually { opened.value == 1 })
+        #expect(await eventually { opened == 1 })
         #expect(SingleInstance(name: name) {} == nil)
-        #expect(await eventually { opened.value == 2 })
+        #expect(await eventually { opened == 2 })
         withExtendedLifetime(first) {}
-    }
-
-    @Test("the name is free again once the first copy is gone")
-    func freesName() throws {
-        var first = SingleInstance(name: name) {}
-        #expect(first != nil)
-        first = nil
-        #expect(SingleInstance(name: name) {} != nil)
     }
 
     @Test("a copy that has just quit is no reason to give way")
@@ -41,6 +29,7 @@ struct SingleInstanceTests {
         #expect(SingleInstance.wake(owner))
         first = nil
         #expect(!SingleInstance.wake(owner))
+        #expect(SingleInstance(name: name) {} != nil)
     }
 
     @Test("other apps are not in the way")

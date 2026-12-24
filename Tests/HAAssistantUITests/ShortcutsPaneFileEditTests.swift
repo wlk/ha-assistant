@@ -1,6 +1,5 @@
 import AppKit
 import HAAssistantCore
-import TestSupport
 import Testing
 
 @testable import HAAssistantUI
@@ -30,10 +29,13 @@ struct ShortcutsPaneFileEditTests {
         fixture.model.reload()
     }
 
-    @Test("a shortcut added above: the edit goes to the right one", arguments: [true, false])
+    @Test("a shortcut added above: typing goes on, and the edit goes to the right one", arguments: [true, false])
     func addedAbove(noticedFirst: Bool) throws {
         startTyping("Typed", into: pane.editor.nameField, in: window)
         try fixture.editFile { $0.setting(\.shortcuts, to: [added] + $0.shortcuts) }
+        if noticedFirst { fixture.model.reload() }
+        #expect(pane.editor.nameField.isBeingEdited)
+        #expect(pane.table.selectedRow == (noticedFirst ? 1 : 0))
         leaveField(noticedFirst: noticedFirst)
         #expect(savedNames == ["New", "Typed", "Movie"])
         #expect(fixture.saved?.shortcuts.map(\.keys) == ["ctrl+f1", "ctrl+opt+l", "ctrl+opt+m"])
@@ -41,17 +43,7 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.editor.nameField.stringValue == "Typed")
     }
 
-    @Test("typing goes on undisturbed when the file changes elsewhere")
-    func keepsFocus() throws {
-        startTyping("Typed", into: pane.editor.nameField, in: window)
-        try fixture.editFile { $0.setting(\.shortcuts, to: [added] + $0.shortcuts) }
-        fixture.model.reload()
-        #expect(pane.editor.nameField.isBeingEdited)
-        #expect(pane.editor.nameField.stringValue == "Typed")
-        #expect(pane.table.selectedRow == 1)
-    }
-
-    @Test("the same for the data field", arguments: [true, false])
+    @Test("a shortcut added above: data that is being typed goes to the right one", arguments: [true, false])
     func dataField(noticedFirst: Bool) throws {
         window.makeFirstResponder(pane.editor.dataView)
         pane.editor.dataView.string = #"{"a": 1}"#
@@ -60,12 +52,20 @@ struct ShortcutsPaneFileEditTests {
         #expect(fixture.saved?.shortcuts.map(\.data) == [[:], ["a": .integer(1)], [:]])
     }
 
-    @Test("the shown shortcut was deleted: the others stay as they are", arguments: [true, false])
-    func deleted(noticedFirst: Bool) throws {
-        startTyping("Typed", into: pane.editor.nameField, in: window)
+    @Test(
+        "the shown shortcut was deleted: the others stay as they are, and the user is told",
+        arguments: [true, false], [true, false])
+    func deleted(noticedFirst: Bool, isTypingData: Bool) throws {
+        if isTypingData {
+            window.makeFirstResponder(pane.editor.dataView)
+            pane.editor.dataView.string = #"{"a": 1}"#
+        } else {
+            startTyping("Typed", into: pane.editor.nameField, in: window)
+        }
         try fixture.editFile { $0.setting(\.shortcuts, to: Array($0.shortcuts.dropFirst())) }
         leaveField(noticedFirst: noticedFirst)
-        #expect(savedNames == ["Movie"])
+        #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
+        #expect(fixture.saved?.shortcuts == [AppConfig.sample.shortcuts[1]])
         #expect(pane.editor.nameField.stringValue == "Movie")
     }
 
@@ -82,25 +82,34 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.editor.actionField.stringValue == "light.turn_off")
     }
 
-    @Test("nothing typed, nothing to report", arguments: [true, false])
-    func changedWithoutInput(hasFocus: Bool) throws {
-        window.makeFirstResponder(hasFocus ? pane.editor.nameField : pane.editor.dataView)
-        try fixture.editFile { config in
-            config.setting(\.shortcuts, to: config.shortcuts.map { $0.setting(\.name, to: "Renamed") })
+    /// The cursor alone, in a field or in the data, is no edit.
+    @Test("nothing typed, nothing to report, and the old text never comes back", arguments: [true, false])
+    func changedWithoutInput(noticedFirst: Bool) throws {
+        // The last edit changes nothing but the name.
+        let edits: [(view: NSView, name: String, number: Int)] = [
+            (pane.editor.nameField, "First", 1), (pane.editor.dataView, "Second", 2),
+            (pane.editor.nameField, "Third", 2),
+        ]
+        for (view, name, number) in edits {
+            window.makeFirstResponder(view)
+            let edited = Shortcut(name: name, keys: "ctrl+f1", action: "a.b", data: ["number": .integer(number)])
+            try fixture.editFile { $0.setting(\.shortcuts, to: [edited]) }
+            leaveField(noticedFirst: noticedFirst)
+            #expect(fixture.saved?.shortcuts == [edited])
+            #expect(pane.editor.nameField.stringValue == name)
+            #expect(pane.editor.input.data == edited.data)
+            #expect(pane.editor.statusNote.isHidden)
         }
-        fixture.model.reload()
-        #expect(pane.editor.nameField.stringValue == "Renamed")
-        #expect(pane.editor.statusNote.isHidden)
     }
 
     @Test("removing and switching off hit the right shortcut, wherever it is by now")
     func movedBeforeAction() throws {
         try fixture.editFile { $0.setting(\.shortcuts, to: [added] + $0.shortcuts) }
-        let checkbox = try #require(pane.table.view(atColumn: 0, row: 1, makeIfNecessary: true) as? NSButton)
-        checkbox.performClick(nil)
+        try pane.clickCheckbox(inRow: 1)
         #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [true, true, false])
 
-        try fixture.editFile { $0.setting(\.shortcuts, to: $0.shortcuts.reversed()) }
+        // Desk moves from the second place to the first.
+        try fixture.editFile { $0.setting(\.shortcuts, to: $0.shortcuts.dropFirst() + [added]) }
         pane.removeSelected()
         #expect(savedNames == ["Movie", "New"])
     }
@@ -118,8 +127,7 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
 
         try rename(to: "Second")
-        let checkbox = try #require(pane.table.view(atColumn: 0, row: 1, makeIfNecessary: true) as? NSButton)
-        checkbox.performClick(nil)
+        try pane.clickCheckbox(inRow: 1)
         #expect(savedNames == ["Second", "Second"])
         #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [true, true])
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))

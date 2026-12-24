@@ -2,7 +2,7 @@
 .PHONY: help app install dev test coverage mutation crap dry smoke lint format icon clean
 
 APPLICATIONS ?= /Applications
-SWIFT_FILES = Package.swift Sources Tests scripts
+SWIFT_FILES = Package.swift Sources Tests
 
 help: ## Show this list
 	@grep -E '^[a-z]+:.*##' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 12
@@ -43,7 +43,7 @@ format: ## Format all Swift files
 	xcrun swift-format format --in-place --parallel --recursive $(SWIFT_FILES)
 
 icon: ## Render Resources/AppIcon.icns from Assets/logo.svg
-	swift scripts/render-icon.swift Assets/logo.svg Resources/AppIcon.icns
+	scripts/render-icon.sh
 
 clean: ## Remove build results
 	rm -rf .build dist

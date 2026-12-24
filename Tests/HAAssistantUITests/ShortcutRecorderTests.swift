@@ -26,31 +26,18 @@ struct ShortcutRecorderTests {
         window.contentView?.addSubview(recorder)
     }
 
-    @Test("records a combination and stops")
+    @Test("a click starts recording and a combination ends it. Both are announced once, so hot keys can rest")
     func records() throws {
-        recorder.start()
+        recorder.performClick(nil)
         #expect(recorder.title == "Type shortcut…")
+        recorder.start()
+        #expect(log.recording == [true])
         #expect(recorder.handle(try keyEvent(kVK_F6, [.control, .option])))
         #expect(log.changes == ["ctrl+opt+f6"])
         #expect(recorder.title == "⌃⌥F6")
         #expect(!recorder.isRecording)
-    }
-
-    @Test("announces start and end once, so hot keys can rest in between")
-    func announces() throws {
-        recorder.start()
-        recorder.start()
-        #expect(log.recording == [true])
-        _ = recorder.handle(try keyEvent(kVK_F6, .control))
         recorder.stop()
         #expect(log.recording == [true, false])
-    }
-
-    @Test("⌘Q and ⌘W are recorded and do not reach the app", arguments: [kVK_ANSI_Q, kVK_ANSI_W])
-    func capturesAppShortcuts(code: Int) throws {
-        recorder.start()
-        #expect(recorder.handle(try keyEvent(code, .command)))
-        #expect(log.changes.count == 1)
     }
 
     @Test("Escape cancels")
@@ -70,14 +57,6 @@ struct ShortcutRecorderTests {
         #expect(recorder.handle(try keyEvent(code, [])))
         #expect(log.changes == [""])
         #expect(recorder.title == "Record Shortcut")
-    }
-
-    @Test("Tab leaves the field")
-    func tabMovesOn() throws {
-        recorder.start()
-        #expect(!recorder.handle(try keyEvent(kVK_Tab, [])))
-        #expect(!recorder.isRecording)
-        #expect(log.changes.isEmpty)
     }
 
     @Test("explains why keys are not accepted and keeps listening")
@@ -108,7 +87,7 @@ struct ShortcutRecorderTests {
         #expect(log.recording == [true, false, true, false, true, false])
     }
 
-    @Test("sees keys before menus do, but only those typed in its own window")
+    @Test("sees keys such as ⌘Q before menus do, but only those typed in its own window. Tab leaves the field")
     func interceptsKeys() throws {
         final class KeyWindow: NSWindow {
             var hasKeys = true
@@ -118,15 +97,20 @@ struct ShortcutRecorderTests {
         window.isReleasedWhenClosed = false
         window.contentView?.addSubview(recorder)
         recorder.start()
+        #expect(recorder.intercept(try keyEvent(kVK_Tab, [])) != nil)
+        #expect(!recorder.isRecording)
+
+        let keys = [(kVK_ANSI_Q, NSEvent.ModifierFlags.command), (kVK_ANSI_W, .command), (kVK_F6, .control)]
+        recorder.start()
         window.hasKeys = false
-        #expect(recorder.intercept(try keyEvent(kVK_F6, .control)) != nil)
+        for (code, flags) in keys { #expect(recorder.intercept(try keyEvent(code, flags)) != nil) }
         #expect(log.changes.isEmpty)
         window.hasKeys = true
-        #expect(recorder.intercept(try keyEvent(kVK_F6, .control)) == nil)
-        #expect(log.changes == ["ctrl+f6"])
-
-        recorder.start()
-        #expect(recorder.intercept(try keyEvent(kVK_Tab, [])) != nil)
+        for (code, flags) in keys {
+            recorder.start()
+            #expect(recorder.intercept(try keyEvent(code, flags)) == nil)
+        }
+        #expect(log.changes == ["cmd+q", "cmd+w", "ctrl+f6"])
     }
 
     @Test("shows text from the file that is not a combination as it is")

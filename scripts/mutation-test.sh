@@ -20,8 +20,9 @@ if [[ "$(git -C "$source" rev-parse HEAD)" != "$MUTER_COMMIT" ]]; then
     echo "Muter $MUTER_VERSION is not at the expected commit. Not running it." >&2
     exit 1
 fi
-swift build --package-path "$source" --configuration release --product muter --force-resolved-versions
-muter="$(swift build --package-path "$source" --configuration release --show-bin-path)/muter"
+# Not a release build: optimizing takes minutes, and Muter spends its time waiting for tests.
+swift build --package-path "$source" --product muter --force-resolved-versions
+muter="$(swift build --package-path "$source" --show-bin-path)/muter"
 
 work="$(mktemp -d)"
 # Muter gives up on a test run that hangs. It cannot end the processes behind it, because it looks for them with

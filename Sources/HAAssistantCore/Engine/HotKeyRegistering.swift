@@ -1,5 +1,5 @@
 /// Why a key combination could not be reserved.
-public enum HotKeyError: Error, Equatable, Sendable {
+public enum HotKeyError: Error, Equatable {
     /// macOS uses the keys itself, for example ⌘Space. Their presses never reach an app.
     case usedBySystem
     /// Carbon returned an error.

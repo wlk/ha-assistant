@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import HAAssistantCore
 
 /// A button that shows a key combination and records a new one when clicked.
@@ -19,7 +18,7 @@ final class ShortcutRecorder: NSButton {
     private var monitor: Any?
     private let isTakenBySystem: (KeyCombo) -> Bool
 
-    init(isTakenBySystem: @escaping (KeyCombo) -> Bool = { SystemShortcuts.contains($0) }) {
+    init(isTakenBySystem: @escaping (KeyCombo) -> Bool = { SystemShortcuts.current.contains($0) }) {
         self.isTakenBySystem = isTakenBySystem
         super.init(frame: .zero)
         bezelStyle = .push

@@ -57,8 +57,8 @@ final class NotificationStyleControls: NSObject {
     private let setting: WritableKeyPath<AppConfig, NotificationStyle>
     private let model: AppModel
     private let sounds: any SoundPlaying
-    /// What the menu offers.
-    private var choices: [Sound] = []
+    /// What the menu offers besides silence and the alert sound. nil before it was filled.
+    private var offeredNames: [String]?
 
     init(
         event: String, setting: WritableKeyPath<AppConfig, NotificationStyle>, model: AppModel,
@@ -92,7 +92,7 @@ final class NotificationStyleControls: NSObject {
 
         let names = sounds.names
         let available = style.sound.available(among: names)
-        offer([.silent, .alert] + names.map(Sound.named) + (available == nil ? [style.sound] : []))
+        offer(available == nil ? names + [style.sound.rawValue] : names)
         soundMenu.selectItem(at: soundMenu.indexOfItem(withRepresentedObject: (available ?? style.sound).rawValue))
         soundNote.show(
             available == nil
@@ -101,25 +101,18 @@ final class NotificationStyleControls: NSObject {
     }
 
     /// Leaves the menu alone if it is right already. It may be open.
-    private func offer(_ choices: [Sound]) {
-        guard choices != self.choices else { return }
-        self.choices = choices
-        let items = choices.map { choice in
-            let item = NSMenuItem(title: Self.title(of: choice), action: nil, keyEquivalent: "")
-            item.representedObject = choice.rawValue
-            return item
-        }
+    private func offer(_ names: [String]) {
+        guard names != offeredNames else { return }
+        offeredNames = names
         let menu = NSMenu()
-        menu.items = items.prefix(2) + [.separator()] + items.dropFirst(2)
-        soundMenu.menu = menu
-    }
-
-    private static func title(of sound: Sound) -> String {
-        switch sound {
-        case .silent: "None"
-        case .alert: "Alert sound"
-        case .named(let name): name
+        func add(_ title: String, for sound: Sound) {
+            menu.addItem(withTitle: title, action: nil, keyEquivalent: "").representedObject = sound.rawValue
         }
+        add("None", for: .silent)
+        add("Alert sound", for: .alert)
+        menu.addItem(.separator())
+        for name in names { add(name, for: .named(name)) }
+        soundMenu.menu = menu
     }
 
     // MARK: Actions

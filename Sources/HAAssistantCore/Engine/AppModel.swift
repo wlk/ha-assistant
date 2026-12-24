@@ -161,11 +161,9 @@ public final class AppModel {
     @discardableResult
     public func run(_ shortcut: Shortcut) -> Task<Void, Never> {
         let server = config.server
-        let transport = transport
         return Task {
             do throws(HomeAssistantError) {
-                let client = try HomeAssistantClient(server: server, transport: transport)
-                try await client.call(ServiceCall(shortcut))
+                try await HomeAssistantClient(server: server, transport: transport).call(ServiceCall(shortcut))
                 finish(shortcut, error: nil)
             } catch {
                 finish(shortcut, error: error)
@@ -193,11 +191,11 @@ public final class AppModel {
         try await HomeAssistantClient(server: config.server, transport: transport).catalog()
     }
 
-    public func pause(for reason: ShortcutEngine.PauseReason) {
+    public func pause(for reason: PauseReason) {
         engine.pause(for: reason)
     }
 
-    public func resume(from reason: ShortcutEngine.PauseReason) {
+    public func resume(from reason: PauseReason) {
         let before = problems
         engine.resume(from: reason)
         // Only now macOS was asked for the keys of shortcuts that changed during the pause.

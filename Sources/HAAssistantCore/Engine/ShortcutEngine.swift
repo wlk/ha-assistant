@@ -1,15 +1,16 @@
+/// Why no hot key may fire for a while.
+public enum PauseReason: Hashable, Sendable {
+    /// The menu is open and handles the same keys itself.
+    case menu
+    /// The user is recording keys. Pressing a combination in use must not run its action.
+    case recording
+}
+
 /// Keeps the system's hot keys in step with the configured shortcuts.
 @MainActor
-public final class ShortcutEngine {
-    public enum PauseReason: Hashable, Sendable {
-        /// The menu is open and handles the same keys itself.
-        case menu
-        /// The user is recording keys. Pressing a combination in use must not run its action.
-        case recording
-    }
-
+final class ShortcutEngine {
     /// Shortcuts that cannot be used, keyed by position.
-    public var problems: [Int: ShortcutProblem] {
+    var problems: [Int: ShortcutProblem] {
         invalid.merging(refused) { invalid, _ in invalid }
     }
 
@@ -20,25 +21,25 @@ public final class ShortcutEngine {
     private var refused: [Int: ShortcutProblem] = [:]
     private var pauseReasons: Set<PauseReason> = []
 
-    public init(hotKeys: any HotKeyRegistering, onTrigger: @escaping @MainActor (Shortcut) -> Void) {
+    init(hotKeys: any HotKeyRegistering, onTrigger: @escaping @MainActor (Shortcut) -> Void) {
         self.hotKeys = hotKeys
         self.onTrigger = onTrigger
     }
 
     /// Replaces all shortcuts. Those with a problem are skipped, the others keep working.
-    public func apply(_ shortcuts: [Shortcut]) {
+    func apply(_ shortcuts: [Shortcut]) {
         self.shortcuts = shortcuts
         invalid = ShortcutValidator.problems(in: shortcuts)
         refused = [:]
         refresh()
     }
 
-    public func pause(for reason: PauseReason) {
+    func pause(for reason: PauseReason) {
         pauseReasons.insert(reason)
         refresh()
     }
 
-    public func resume(from reason: PauseReason) {
+    func resume(from reason: PauseReason) {
         pauseReasons.remove(reason)
         refresh()
     }

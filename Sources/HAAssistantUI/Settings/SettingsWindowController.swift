@@ -25,7 +25,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         ]
         for (pane, symbol) in panes {
             let item = NSTabViewItem(viewController: pane)
-            item.label = pane.title ?? ""
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             tabs.addTabViewItem(item)
         }

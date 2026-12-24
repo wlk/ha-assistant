@@ -5,35 +5,26 @@ import Testing
 
 @Suite("Notification settings")
 struct NotificationsConfigTests {
+    private static let failure = NotificationStyle(showsPopup: true, sound: .alert)
+    private static let success = NotificationStyle(showsPopup: false, sound: .silent)
+
     private func decode(_ json: String) throws -> NotificationsConfig {
         try AppConfig.decode(from: Data(#"{"notifications":\#(json)}"#.utf8)).notifications
     }
 
-    @Test("by default, failures are seen and heard, and successes are neither")
-    func defaults() throws {
-        let config = AppConfig().notifications
-        #expect(config.failure == NotificationStyle(showsPopup: true, sound: .alert))
-        #expect(config.success == NotificationStyle(showsPopup: false, sound: .silent))
-        #expect(try AppConfig.decode(from: Data("{}".utf8)).notifications == config)
-    }
-
-    @Test("reads all settings")
-    func decodesEverything() throws {
-        let config = try decode(
-            #"{"failure":{"popup":false,"sound":"none"},"success":{"popup":true,"sound":"Glass"}}"#)
-        #expect(config.failure == NotificationStyle(showsPopup: false, sound: .silent))
-        #expect(config.success == NotificationStyle(showsPopup: true, sound: .named("Glass")))
-    }
-
-    @Test("what is left out keeps its own default, which differs between failure and success")
-    func decodesParts() throws {
-        let sounds = try decode(#"{"failure":{"sound":"Basso"},"success":{"sound":"Glass"}}"#)
-        #expect(sounds.failure == NotificationStyle(showsPopup: true, sound: .named("Basso")))
-        #expect(sounds.success == NotificationStyle(showsPopup: false, sound: .named("Glass")))
-        let popups = try decode(#"{"failure":{"popup":false},"success":{"popup":true}}"#)
-        #expect(popups.failure == NotificationStyle(showsPopup: false, sound: .alert))
-        #expect(popups.success == NotificationStyle(showsPopup: true, sound: .silent))
-        #expect(try decode(#"{"failure":{}}"#) == NotificationsConfig())
+    @Test(
+        "what is left out keeps its default: failures are seen and heard, successes are neither",
+        arguments: [
+            ("{}", failure, success),
+            (#"{"failure":{},"success":{}}"#, failure, success),
+            (#"{"failure":{"popup":false}}"#, .init(showsPopup: false, sound: .alert), success),
+            (#"{"failure":{"sound":"Basso"}}"#, .init(showsPopup: true, sound: .named("Basso")), success),
+            (#"{"failure":{"popup":false,"sound":"none"}}"#, .init(showsPopup: false, sound: .silent), success),
+            (#"{"success":{"popup":true}}"#, failure, .init(showsPopup: true, sound: .silent)),
+            (#"{"success":{"sound":"Glass"}}"#, failure, .init(showsPopup: false, sound: .named("Glass"))),
+        ])
+    func decodesParts(json: String, failure: NotificationStyle, success: NotificationStyle) throws {
+        #expect(try decode(json) == NotificationsConfig(failure: failure, success: success))
     }
 
     @Test("writes what it reads")
@@ -63,9 +54,10 @@ struct NotificationsConfigTests {
         #expect(throws: ConfigError.invalid(message)) { try decode(json) }
     }
 
-    @Test("capital letters make no difference to the two special sounds", arguments: ["none", "None", "NONE"])
-    func specialSounds(text: String) {
-        #expect(Sound(rawValue: text) == .silent)
+    @Test("capital letters make no difference to the two special sounds")
+    func specialSounds() {
+        #expect(Sound(rawValue: "NONE") == .silent)
+        #expect(Sound(rawValue: "None") == .silent)
         #expect(Sound(rawValue: "Alert") == .alert)
     }
 

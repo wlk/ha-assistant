@@ -11,7 +11,7 @@ let package = Package(
     targets: [
         // Logic without AppKit: configuration, key parsing, Home Assistant client, shortcut engine.
         .target(name: "HAAssistantCore"),
-        // Menu bar item, settings window, notifications, Carbon hot keys.
+        // Menu bar item, settings window, notifications, sounds, Carbon hot keys.
         .target(
             name: "HAAssistantUI",
             dependencies: ["HAAssistantCore"],

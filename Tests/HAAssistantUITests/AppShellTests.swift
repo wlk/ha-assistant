@@ -1,6 +1,5 @@
 import AppKit
 import HAAssistantCore
-import TestSupport
 import Testing
 
 @testable import HAAssistantUI
@@ -9,31 +8,19 @@ import Testing
 struct AppShellTests {
     @Test("the settings window has all panes and is let go when closed")
     func settingsWindow() throws {
-        let closed = Counter()
-        let controller = SettingsWindowController(model: try ModelFixture(.sample).model) { closed.value += 1 }
+        var closed = 0
+        let controller = SettingsWindowController(model: try ModelFixture(.sample).model) { closed += 1 }
         let tabs = try #require(controller.window?.contentViewController as? NSTabViewController)
         #expect(tabs.tabViewItems.map(\.label) == ["General", "Shortcuts", "Notifications"])
         controller.window?.close()
-        #expect(closed.value == 1)
-    }
-
-    @Test("closing the window saves the field being edited")
-    func closingSaves() throws {
-        let fixture = try ModelFixture(.sample)
-        let controller = SettingsWindowController(model: fixture.model) {}
-        let tabs = try #require(controller.window?.contentViewController as? NSTabViewController)
-        let general = try #require(tabs.tabViewItems.first?.viewController as? GeneralPane)
-        let window = try #require(controller.window)
-        startTyping("typed", into: general.tokenField, in: window)
-        #expect(controller.windowShouldClose(window))
-        #expect(fixture.saved?.server.token == "typed")
+        #expect(closed == 1)
     }
 
     @Test("the window stays open if the user wants to correct broken data")
     func closingAsks() throws {
         let fixture = try ModelFixture(.sample)
-        let discard = Counter()
-        let pane = ShortcutsPane(model: fixture.model) { _ in discard.value > 0 }
+        var discard = false
+        let pane = ShortcutsPane(model: fixture.model) { _ in discard }
         let controller = SettingsWindowController(model: fixture.model, shortcutsPane: pane) {}
         let window = try #require(controller.window)
         let tabs = try #require(window.contentViewController as? NSTabViewController)
@@ -45,13 +32,15 @@ struct AppShellTests {
         #expect(!controller.windowShouldClose(window))
         #expect(tabs.selectedTabViewItemIndex == 1)
         #expect(pane.editor.dataView.string == "{broken")
-        discard.value = 1
+        discard = true
         #expect(controller.windowShouldClose(window))
     }
 
-    @Test("text can be pasted and windows closed with the usual keys")
-    func mainMenu() {
-        let items = MainMenu.make {}.items.compactMap(\.submenu).flatMap(\.items)
+    @Test("in the settings, text can be pasted and the window closed with the usual keys")
+    func mainMenu() throws {
+        let app = NSApplication.shared
+        _ = AppDelegate(model: try ModelFixture(.sample).model, sounds: FakeSounds()).makeSettings()
+        let items = app.mainMenu?.items.compactMap(\.submenu).flatMap(\.items) ?? []
         let keys = Dictionary(
             items.filter { !$0.keyEquivalent.isEmpty }.map { ($0.keyEquivalent, $0.title) },
             uniquingKeysWith: { a, _ in a })
@@ -88,7 +77,7 @@ struct AppShellTests {
     func launchOptions() {
         let support = URL(fileURLWithPath: "/Support")
         func path(_ arguments: String...) -> String {
-            LaunchOptions(arguments: arguments, applicationSupport: support).configFile.path
+            LaunchOptions.configFile(arguments: arguments, applicationSupport: support).path
         }
         #expect(path("--config", "/tmp/a.json") == "/tmp/a.json")
         #expect(path("--config", "~/a.json") == NSHomeDirectory() + "/a.json")

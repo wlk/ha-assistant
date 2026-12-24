@@ -55,11 +55,9 @@ final class SingleInstance {
 nonisolated private func handleOpen(
     _: CFMessagePort?, _: Int32, _: CFData?, context: UnsafeMutableRawPointer?
 ) -> Unmanaged<CFData>? {
-    let address = UInt(bitPattern: context)
+    guard let context else { return nil }
+    let instance = Unmanaged<SingleInstance>.fromOpaque(context).takeUnretainedValue()
     // The port delivers on the main queue.
-    MainActor.assumeIsolated {
-        guard let context = UnsafeRawPointer(bitPattern: address) else { return }
-        Unmanaged<SingleInstance>.fromOpaque(context).takeUnretainedValue().onOpen()
-    }
+    MainActor.assumeIsolated { instance.onOpen() }
     return nil
 }

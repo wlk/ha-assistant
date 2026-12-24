@@ -1,23 +1,25 @@
 import AppKit
 import Carbon.HIToolbox
-import HAAssistantCore
 import TestSupport
 import Testing
 
+@testable import HAAssistantCore
 @testable import HAAssistantUI
 
 /// A key press as AppKit would deliver it. It is only handed to the object under test.
-func keyEvent(_ code: Int, _ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+func keyEvent(_ code: Int, _ flags: NSEvent.ModifierFlags, characters: String = "") throws -> NSEvent {
     try #require(
         NSEvent.keyEvent(
             with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
-            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(code)))
+            characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: UInt16(code)))
 }
 
-/// Puts a pane into a window that is never shown, so focus and editing work as in the app.
+/// Puts a pane into a window that is never shown, so focus and editing work as in the app. Made from the view
+/// controller, the window would fit its size to the content first, which takes longer than most tests.
 func window(for pane: NSViewController) -> NSWindow {
-    let window = NSWindow(contentViewController: pane)
+    let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
     window.isReleasedWhenClosed = false
+    window.contentView = pane.view
     return window
 }
 
@@ -39,13 +41,8 @@ func type(_ text: String, into field: NSTextField, in window: NSWindow) {
 ///
 /// Never post events in tests. That ends the test process early, and `swift test` takes it for a success.
 func pressDownArrow(in table: NSTableView) throws {
-    let arrow = String(try #require(UnicodeScalar(NSDownArrowFunctionKey)))
-    table.keyDown(
-        with: try #require(
-            NSEvent.keyEvent(
-                with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad], timestamp: 0,
-                windowNumber: 0, context: nil, characters: arrow, charactersIgnoringModifiers: arrow,
-                isARepeat: false, keyCode: UInt16(kVK_DownArrow))))
+    let arrow = String(NSEvent.SpecialKey.downArrow.unicodeScalar)
+    table.keyDown(with: try keyEvent(kVK_DownArrow, [.function, .numericPad], characters: arrow))
 }
 
 extension ShortcutsPane {
@@ -55,6 +52,12 @@ extension ShortcutsPane {
             Issue.record("Asked about the data of \(shortcut.title)")
             return false
         }
+    }
+
+    /// Clicks the checkbox in front of a shortcut.
+    func clickCheckbox(inRow row: Int) throws {
+        let checkbox = try #require(table.view(atColumn: 0, row: row, makeIfNecessary: true) as? NSButton)
+        checkbox.performClick(nil)
     }
 }
 
@@ -124,4 +127,9 @@ extension AppConfig {
             Shortcut(name: "Desk", keys: "ctrl+opt+l", action: "light.toggle", entityIDs: ["light.desk"]),
             Shortcut(name: "Movie", keys: "ctrl+opt+m", action: "scene.turn_on", entityIDs: ["scene.movie"]),
         ])
+}
+
+/// The result of running the first shortcut of the sample.
+func outcome(_ error: HomeAssistantError?) -> AppModel.Outcome {
+    AppModel.Outcome(shortcut: AppConfig.sample.shortcuts[0], error: error, date: .now)
 }

@@ -7,68 +7,41 @@ import Testing
 
 @Suite("Settings: General")
 struct GeneralPaneTests {
-    private final class Browser {
-        var opened: [URL] = []
-    }
-
-    @Test("shows the configuration")
-    func showsConfiguration() throws {
-        let fixture = try ModelFixture(AppConfig.sample.setting(\.launchAtLogin, to: true))
-        let pane = GeneralPane(model: fixture.model)
-        pane.loadViewIfNeeded()
-        #expect(pane.addressField.stringValue == "http://ha.test:8123")
-        #expect(pane.tokenField.stringValue == "secret")
-        #expect(pane.loginCheckbox.state == .on)
-    }
-
-    @Test("saves a field when it is left")
-    func savesFields() throws {
-        let fixture = try ModelFixture()
-        let pane = GeneralPane(model: fixture.model)
-        let window = window(for: pane)
-        type("https://ha.example.com", into: pane.addressField, in: window)
-        type("new-token", into: pane.tokenField, in: window)
-        #expect(fixture.saved?.server.url == "https://ha.example.com")
-        #expect(fixture.saved?.server.token == "new-token")
-    }
-
-    @Test("saves the login item choice")
+    @Test("shows the login item choice. A click saves it and tells macOS")
     func savesLoginItem() throws {
-        let fixture = try ModelFixture()
+        let fixture = try ModelFixture(AppConfig(launchAtLogin: true))
         let pane = GeneralPane(model: fixture.model)
         pane.loadViewIfNeeded()
-        pane.loginCheckbox.performClick(nil)
-        #expect(fixture.saved?.launchAtLogin == true)
-        #expect(fixture.loginItem.status == .enabled)
+        #expect(pane.loginCheckbox.state == .on)
+        for isOn in [false, true] {
+            pane.loginCheckbox.performClick(nil)
+            #expect(fixture.saved?.launchAtLogin == isOn)
+            #expect(fixture.loginItem.status == (isOn ? .enabled : .disabled))
+        }
     }
 
-    @Test("reports the result of a connection test")
-    func testsConnection() async throws {
-        let fixture = try ModelFixture(
-            .sample, transport: StubTransport(body: #"{"location_name":"Home","version":"2026.12.1"}"#))
+    @Test(
+        "reports the result of a connection test",
+        arguments: [
+            (200, #"{"location_name":"Home","version":"2026.12.1"}"#, "Connected to Home, Home Assistant 2026.12.1."),
+            (401, "", "Home Assistant did not accept the access token. Create a new one and paste it in Settings."),
+        ])
+    func testsConnection(status: Int, body: String, expected: String) async throws {
+        let fixture = try ModelFixture(.sample, transport: StubTransport(status: status, body: body))
         let pane = GeneralPane(model: fixture.model)
         pane.loadViewIfNeeded()
         pane.testConnection()
-        #expect(await eventually { pane.connectionNote.stringValue == "Connected to Home, Home Assistant 2026.12.1." })
+        #expect(await eventually { pane.connectionNote.stringValue == expected })
         #expect(fixture.transport.requests.map(\.httpMethod) == ["GET"])
-    }
-
-    @Test("explains a failed connection test")
-    func explainsFailedTest() async throws {
-        let fixture = try ModelFixture(.sample, transport: StubTransport(status: 401))
-        let pane = GeneralPane(model: fixture.model)
-        pane.loadViewIfNeeded()
-        pane.testConnection()
-        #expect(await eventually { pane.connectionNote.stringValue.contains("did not accept the access token") })
     }
 
     @Test("opens the token page of this server")
     func opensTokenPage() throws {
-        let browser = Browser()
-        let pane = GeneralPane(model: try ModelFixture(.sample).model) { browser.opened.append($0) }
+        var opened: [URL] = []
+        let pane = GeneralPane(model: try ModelFixture(.sample).model) { opened.append($0) }
         pane.loadViewIfNeeded()
         pane.createToken()
-        #expect(browser.opened.map(\.absoluteString) == ["http://ha.test:8123/profile/security"])
+        #expect(opened.map(\.absoluteString) == ["http://ha.test:8123/profile/security"])
     }
 
     @Test("a connection test first saves what is being typed")
@@ -105,11 +78,13 @@ struct GeneralPaneTests {
 
     // MARK: The file changes while the window is open
 
-    @Test("keeps typed text while the file is broken, and follows the repaired file")
+    @Test("shows what the file says, keeps typed text while it is broken, and follows the repaired one")
     func brokenFile() throws {
         let fixture = try ModelFixture(.sample)
         let pane = GeneralPane(model: fixture.model)
         let window = window(for: pane)
+        #expect(pane.addressField.stringValue == "http://ha.test:8123")
+        #expect(pane.tokenField.stringValue == "secret")
 
         try fixture.breakFile()
         type("http://typed.test", into: pane.addressField, in: window)
@@ -122,7 +97,9 @@ struct GeneralPaneTests {
         #expect(pane.addressField.stringValue == "http://edited.test")
         #expect(pane.configNote.stringValue.contains("was not saved"))
         type("http://again.test", into: pane.addressField, in: window)
-        #expect(fixture.saved?.server.url == "http://again.test")
+        #expect(pane.configNote.isHidden)
+        type("first-token", into: pane.tokenField, in: window)
+        #expect(fixture.saved?.server == ServerConfig(url: "http://again.test", token: "first-token"))
         #expect(pane.configNote.isHidden)
     }
 
@@ -147,17 +124,17 @@ struct GeneralPaneTests {
         }
     }
 
-    @Test("typed text survives an edit elsewhere in the file and changes only its own setting")
-    func typedTextSurvives() throws {
-        let fixture = try ModelFixture(.sample)
+    @Test(
+        "typed text survives an edit elsewhere in the file and changes only its own setting", arguments: [true, false])
+    func typedTextSurvives(noticedFirst: Bool) throws {
+        let fixture = try ModelFixture()
         let pane = GeneralPane(model: fixture.model)
         let window = window(for: pane)
         startTyping("http://typed.test", into: pane.addressField, in: window)
         try fixture.editFile { $0.setting(\.server.token, to: "new-token") }
-        fixture.model.reload()
+        if noticedFirst { fixture.model.reload() }
         #expect(pane.addressField.stringValue == "http://typed.test")
         window.makeFirstResponder(nil)
-        #expect(fixture.saved?.server.url == "http://typed.test")
-        #expect(fixture.saved?.server.token == "new-token")
+        #expect(fixture.saved?.server == ServerConfig(url: "http://typed.test", token: "new-token"))
     }
 }

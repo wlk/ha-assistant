@@ -22,6 +22,16 @@ struct AppModelTests {
         AppModel(store: store, hotKeys: hotKeys, loginItem: loginItem, transport: transport)
     }
 
+    /// The app after it was opened with this configuration, or for the first time if there is none.
+    private func startedModel(
+        _ config: AppConfig? = nil, transport: StubTransport = StubTransport()
+    ) throws -> AppModel {
+        if let config { try store.save(config) }
+        let model = model(transport)
+        _ = model.start()
+        return model
+    }
+
     private func write(_ text: String) throws {
         try Data(text.utf8).write(to: store.fileURL)
     }
@@ -40,15 +50,6 @@ struct AppModelTests {
         #expect(hotKeys.registered.isEmpty)
     }
 
-    @Test("a later start activates the saved shortcuts")
-    func laterStart() throws {
-        try store.save(savedConfig)
-        let model = model()
-        #expect(model.start() == .ready)
-        #expect(model.config == savedConfig)
-        #expect(hotKeys.registered == ["ctrl+l"])
-    }
-
     @Test("a broken file is reported and left alone")
     func brokenStart() throws {
         try write("{ oops")
@@ -65,7 +66,7 @@ struct AppModelTests {
         try store.save(savedConfig)
         let transport = StubTransport()
         let model = model(transport)
-        _ = model.start()
+        #expect(model.start() == .ready)
 
         try hotKeys.press("ctrl+l")
         #expect(await eventually { model.lastOutcome != nil })
@@ -74,61 +75,40 @@ struct AppModelTests {
         #expect(transport.requests.map(\.url?.absoluteString) == ["http://ha.test/api/services/light/toggle"])
     }
 
-    @Test("a failed action is recorded with its reason")
+    @Test("a failed action is recorded with its reason, and not sent again")
     func failureIsRecorded() async throws {
-        try store.save(savedConfig)
-        let model = model(StubTransport(status: 401))
-        _ = model.start()
+        let transport = StubTransport(status: 401)
+        let model = try startedModel(savedConfig, transport: transport)
         await model.run(desk).value
         #expect(model.lastOutcome?.error == .unauthorized)
+        #expect(transport.requests.count == 1)
     }
 
     @Test("without a token nothing is sent")
     func missingToken() async throws {
         let transport = StubTransport()
-        let model = model(transport)
-        _ = model.start()
+        let model = try startedModel(transport: transport)
         await model.run(desk).value
         #expect(model.lastOutcome?.error == .notConfigured)
         #expect(transport.requests.isEmpty)
     }
 
-    @Test("nothing fires while keys are being recorded")
-    func pausedWhileRecording() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
-        model.pause(for: .recording)
-        #expect(hotKeys.registered.isEmpty)
-        model.resume(from: .recording)
-        #expect(hotKeys.registered == ["ctrl+l"])
-    }
-
     // MARK: Changing settings
 
-    @Test("a change is saved and active at once")
-    func updateSavesAndApplies() throws {
-        let model = model()
-        _ = model.start()
-        try model.update { $0.addingShortcut(desk) }
-        #expect(try store.load()?.shortcuts == [desk])
-        #expect(hotKeys.registered == ["ctrl+l"])
-    }
-
-    @Test("a change keeps edits made to the file in the meantime")
+    @Test("a change is saved and active at once, and keeps edits made to the file in the meantime")
     func updateKeepsExternalEdits() throws {
         let model = model()
-        _ = model.start()
+        #expect(model.start() == .firstRun)
         try store.save(savedConfig)
-        try model.update { $0.setting(\.server.timeoutSeconds, to: 3) }
-        #expect(try store.load()?.shortcuts == [desk])
-        #expect(try store.load()?.server.timeoutSeconds == 3)
+        let added = Shortcut(keys: "ctrl+k", action: "light.toggle")
+        try model.update { $0.addingShortcut(added) }
+        #expect(try store.load() == savedConfig.addingShortcut(added))
+        #expect(hotKeys.registered == ["ctrl+l", "ctrl+k"])
     }
 
     @Test("undoing an edit made to the file is saved, although the app runs with that state already")
     func updateBackToCurrentState() throws {
-        let model = model()
-        _ = model.start()
+        let model = try startedModel()
         try store.save(savedConfig)
         try model.update { _ in AppConfig() }
         #expect(try store.load() == AppConfig())
@@ -136,9 +116,7 @@ struct AppModelTests {
 
     @Test("a change writes the file again if it was deleted")
     func updateRestoresFile() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig)
         try FileManager.default.removeItem(at: store.fileURL)
         try model.update { $0.setting(\.server.timeoutSeconds, to: 3) }
         #expect(try store.load() == savedConfig.setting(\.server.timeoutSeconds, to: 3))
@@ -146,8 +124,7 @@ struct AppModelTests {
 
     @Test("a change never overwrites a broken file")
     func updateRefusesBrokenFile() throws {
-        let model = model()
-        _ = model.start()
+        let model = try startedModel()
         try write("{ oops")
         #expect(throws: ConfigError.self) { try model.update { $0.addingShortcut(desk) } }
         #expect(try String(contentsOf: store.fileURL, encoding: .utf8) == "{ oops")
@@ -162,9 +139,7 @@ struct AppModelTests {
 
     /// With one edit that could not be saved, because the folder of the file is locked.
     private func modelWithUnsavedEdit() throws -> AppModel {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig)
         #expect(!model.hasUnsavedEdits)
         try folder.setLocked(true)
         #expect(throws: ConfigError.self) { try model.update(retryLater: true, rename(to: "Typed")) }
@@ -205,16 +180,6 @@ struct AppModelTests {
         #expect(model.editedConfig.shortcuts.map(\.name) == ["Typed"])
     }
 
-    @Test("a discarded edit is never saved")
-    func discardsEdits() throws {
-        let model = try modelWithUnsavedEdit()
-        model.discardUnsavedEdits()
-        #expect(!model.hasUnsavedEdits)
-        try folder.setLocked(false)
-        try model.update { $0.setting(\.launchAtLogin, to: true) }
-        #expect(try store.load() == savedConfig.setting(\.launchAtLogin, to: true))
-    }
-
     /// Unlocking the folder is enough for macOS to report a change.
     @Test("reading the same file again keeps the edit and the error, for as long as there is an edit")
     func reloadKeepsWaitingEdits() throws {
@@ -225,8 +190,11 @@ struct AppModelTests {
         #expect(model.configError != nil)
 
         model.discardUnsavedEdits()
+        #expect(!model.hasUnsavedEdits)
         model.reload()
         #expect(model.configError == nil)
+        try model.update { $0 }
+        #expect(try store.load() == savedConfig)
     }
 
     @Test("an edit made to the file wins over one that could not be saved")
@@ -243,9 +211,7 @@ struct AppModelTests {
 
     @Test("a repaired file wins as well, even if it is the same as before")
     func repairedFileWins() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig)
         try write("{ oops")
         #expect(throws: ConfigError.self) { try model.update(retryLater: true, rename(to: "Typed")) }
         #expect(model.hasUnsavedEdits)
@@ -260,47 +226,42 @@ struct AppModelTests {
     @Test("an edited file takes effect")
     func reloadAfterEdit() throws {
         let model = model()
-        _ = model.start()
+        #expect(model.start() == .firstRun)
         try store.save(savedConfig)
         model.reload()
         #expect(model.config == savedConfig)
         #expect(hotKeys.registered == ["ctrl+l"])
     }
 
-    @Test("bringing back the old text clears the error", arguments: [true, false])
-    func recoveryWithoutChange(byReload: Bool) throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+    @Test("a change that changes nothing clears the error once the file is repaired")
+    func recoveryWithoutChange() throws {
+        let model = try startedModel(savedConfig)
         try write("{ oops")
         model.reload()
         try store.save(savedConfig)
-        if byReload { model.reload() } else { try model.update { $0 } }
+        try model.update { $0 }
         #expect(model.configError == nil)
     }
 
-    @Test("a broken file keeps the last good state until it is repaired")
-    func reload() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+    /// The repaired file can be the same as before the mistake, or a new one.
+    @Test("a broken file keeps the last good state until it is repaired", arguments: ["ctrl+l", "ctrl+k"])
+    func reload(repairedKeys: String) throws {
+        let model = try startedModel(savedConfig)
 
-        try write("{ oops")
+        try write("{")
         model.reload()
-        #expect(model.configError != nil)
+        #expect(model.configError?.localizedDescription.contains("not valid") == true)
         #expect(hotKeys.registered == ["ctrl+l"])
 
-        try store.save(savedConfig.setting(\.shortcuts, to: [desk.setting(\.keys, to: "ctrl+k")]))
+        try store.save(savedConfig.setting(\.shortcuts, to: [desk.setting(\.keys, to: repairedKeys)]))
         model.reload()
         #expect(model.configError == nil)
-        #expect(hotKeys.registered == ["ctrl+k"])
+        #expect(hotKeys.registered == [repairedKeys])
     }
 
     @Test("a deleted file keeps the current settings")
     func reloadWithoutFile() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig)
         try FileManager.default.removeItem(at: store.fileURL)
         model.reload()
         #expect(model.config == savedConfig)
@@ -309,70 +270,63 @@ struct AppModelTests {
 
     // MARK: Observers
 
-    private final class Owner {}
-    private final class Counter { var value = 0 }
-
     @Test("observers hear about results and about a broken file")
     func observersHearResultsAndErrors() async throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
-        let owner = Owner()
-        let count = Counter()
-        model.observe(owner) { count.value += 1 }
+        let model = try startedModel(savedConfig)
+        let owner = NSObject()
+        var count = 0
+        model.observe(owner) { count += 1 }
 
         await model.run(desk).value
-        #expect(count.value == 1)
+        #expect(count == 1)
         try write("{ oops")
         model.reload()
-        #expect(count.value == 2)
+        #expect(count == 2)
     }
 
-    @Test("observers hear about keys that turn out to be taken once a pause ends")
-    func observersHearLateProblems() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
-        let owner = Owner()
-        let count = Counter()
-        model.observe(owner) { count.value += 1 }
+    @Test(
+        "a pause releases the keys, and observers hear about those that are taken once it ends",
+        arguments: [PauseReason.menu, .recording])
+    func observersHearLateProblems(reason: PauseReason) throws {
+        let model = try startedModel(savedConfig)
+        let owner = NSObject()
+        var count = 0
+        model.observe(owner) { count += 1 }
 
-        model.pause(for: .menu)
-        model.resume(from: .menu)
-        #expect(count.value == 0)
-        model.pause(for: .menu)
+        model.pause(for: reason)
+        #expect(hotKeys.registered.isEmpty)
+        model.resume(from: reason)
+        #expect(count == 0)
+        model.pause(for: reason)
         hotKeys.refused = [try KeyCombo(parsing: "ctrl+l"): .rejected(status: -9878)]
-        model.resume(from: .menu)
-        #expect(count.value == 1)
+        model.resume(from: reason)
+        #expect(count == 1)
         #expect(model.problems == [0: .registrationFailed])
     }
 
     @Test("observers hear about real changes only, until they are gone")
     func observers() throws {
-        try store.save(savedConfig)
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig)
 
-        var owner: Owner? = Owner()
-        let count = Counter()
-        model.observe(try #require(owner)) { count.value += 1 }
+        var owner: NSObject? = NSObject()
+        var count = 0
+        model.observe(try #require(owner)) { count += 1 }
         model.reload()
         try model.update { $0 }
-        #expect(count.value == 0)
+        #expect(count == 0)
         try model.update { $0.addingShortcut(Shortcut()) }
-        #expect(count.value == 1)
+        #expect(count == 1)
 
         owner = nil
         try model.update { $0.addingShortcut(Shortcut()) }
-        #expect(count.value == 1)
+        #expect(count == 1)
     }
 
     // MARK: Launch at login
 
     @Test("the login item follows the config file")
     func loginItemFollowsConfig() throws {
-        let model = model()
-        _ = model.start()
+        let model = try startedModel()
         #expect(loginItem.status == .disabled)
         try model.update { $0.setting(\.launchAtLogin, to: true) }
         #expect(loginItem.status == .enabled)
@@ -383,9 +337,7 @@ struct AppModelTests {
     @Test("a refused login item is reported, everything else still works")
     func loginItemRefused() throws {
         loginItem.refuses = true
-        try store.save(savedConfig.setting(\.launchAtLogin, to: true))
-        let model = model()
-        _ = model.start()
+        let model = try startedModel(savedConfig.setting(\.launchAtLogin, to: true))
         #expect(model.loginItemError != nil)
         #expect(hotKeys.registered == ["ctrl+l"])
 

@@ -8,7 +8,12 @@ configuration="${1:-release}"
 output="${2:-dist}"
 app="$output/HA assistant.app"
 
-swift build --configuration "$configuration" --product HAAssistant
+# Without Xcode, SwiftPM records the oldest supported macOS as the SDK it built with. macOS would then
+# treat the app as an old one and give it outdated looks and behavior.
+minimum="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+sdk="$(xcrun --sdk macosx --show-sdk-version)"
+swift build --configuration "$configuration" --product HAAssistant \
+    -Xlinker -platform_version -Xlinker macos -Xlinker "$minimum" -Xlinker "$sdk"
 binary="$(swift build --configuration "$configuration" --show-bin-path)/HAAssistant"
 
 rm -rf "$app"
@@ -17,17 +22,6 @@ cp "$binary" "$app/Contents/MacOS/HAAssistant"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 
-# Without Xcode, SwiftPM records the oldest supported macOS as the SDK it built with. macOS would then
-# treat the app as an old one and give it outdated looks and behavior.
-minimum="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
-sdk="$(xcrun --sdk macosx --show-sdk-version)"
-# It always warns that the signature becomes invalid. The app is signed below.
-if ! output_of_vtool="$(vtool -set-build-version macos "$minimum" "$sdk" -replace \
-    -output "$app/Contents/MacOS/HAAssistant" "$app/Contents/MacOS/HAAssistant" 2>&1)"; then
-    echo "$output_of_vtool" >&2
-    exit 1
-fi
-
 if [[ "$configuration" == debug ]]; then
     # A separate identity, so a development build never stands in for the installed app.
     plutil -replace CFBundleIdentifier -string "io.github.wlk.ha-assistant.debug" "$app/Contents/Info.plist"
@@ -35,7 +29,7 @@ if [[ "$configuration" == debug ]]; then
         plutil -replace "$key" -string "HA assistant (Debug)" "$app/Contents/Info.plist"
     done
 else
-    strip -x "$app/Contents/MacOS/HAAssistant"
+    strip "$app/Contents/MacOS/HAAssistant"
 fi
 
 # "-" signs for this Mac only. Set SIGNING_IDENTITY to a Developer ID to distribute the app.

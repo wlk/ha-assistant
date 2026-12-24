@@ -20,28 +20,22 @@ struct SystemSoundsTests {
         sounds = SystemSounds(folders: [user.url, missing, system.url]) { [beeps] in beeps.value += 1 }
         for file in [
             user.file("gong.caf"), user.file("Ping.wav"), user.file("notes.txt"), user.file(".hidden.aiff"),
-            system.file("Ping.aiff"), system.file("Basso.aiff"),
+            user.file("Alert.aiff"), user.file("none.wav"), system.file("Ping.aiff"), system.file("Basso.aiff"),
         ] {
             try Data().write(to: file)
         }
     }
 
-    @Test("lists every sound once, in alphabetical order, and nothing else")
+    @Test("lists every sound once, in alphabetical order, but no names that mean something else in the config file")
     func names() {
-        #expect(sounds.names == ["Basso", "gong", "Ping"])
-    }
-
-    @Test("leaves out names that mean something else in the config file")
-    func specialNames() throws {
-        for name in ["Alert.aiff", "none.wav"] { try Data().write(to: user.file(name)) }
         #expect(sounds.names == ["Basso", "gong", "Ping"])
     }
 
     @Test("the user's own sound wins over one of macOS with the same name")
     func order() {
-        #expect(sounds.file(named: "Ping")?.lastPathComponent == "Ping.wav")
-        #expect(sounds.file(named: "Basso")?.lastPathComponent == "Basso.aiff")
-        #expect(sounds.file(named: "Gone") == nil)
+        #expect(sounds.files["Ping"]?.lastPathComponent == "Ping.wav")
+        #expect(sounds.files["Basso"]?.lastPathComponent == "Basso.aiff")
+        #expect(sounds.files["Gone"] == nil)
     }
 
     @Test(

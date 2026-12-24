@@ -1,6 +1,6 @@
 import Foundation
 
-public enum JSONValueError: Error, Equatable, Sendable {
+public enum JSONValueError: Error, Equatable {
     case notAnObject
 }
 

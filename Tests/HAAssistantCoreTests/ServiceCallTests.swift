@@ -4,33 +4,16 @@ import Testing
 
 @Suite("Service calls")
 struct ServiceCallTests {
-    @Test("splits the action and merges the target into the body")
-    func buildsBody() throws {
-        let call = try ServiceCall(
-            Shortcut(action: "light.turn_on", entityIDs: ["light.desk"], data: ["brightness_pct": .integer(60)]))
-        #expect(call.domain == "light")
-        #expect(call.service == "turn_on")
-        #expect(call.body == ["entity_id": .string("light.desk"), "brightness_pct": .integer(60)])
-    }
-
-    @Test("sends several entities as a list")
-    func severalEntities() throws {
-        let call = try ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.a", "light.b"]))
-        #expect(call.body == ["entity_id": .array([.string("light.a"), .string("light.b")])])
-    }
-
-    @Test("needs no target")
-    func noTarget() throws {
-        #expect(try ServiceCall(Shortcut(action: "script.good_night")).body.isEmpty)
-    }
-
-    @Test("the entity field wins over one inside the data, which counts on its own")
-    func entityPrecedence() throws {
-        let data: [String: JSONValue] = ["entity_id": .string("light.from_data")]
-        let both = try ServiceCall(Shortcut(action: "light.toggle", entityIDs: ["light.field"], data: data))
-        #expect(both.body["entity_id"] == .string("light.field"))
-        let dataOnly = try ServiceCall(Shortcut(action: "light.toggle", data: data))
-        #expect(dataOnly.body["entity_id"] == .string("light.from_data"))
+    @Test(
+        "adds the entities to the data. They win over an entity in there, which counts on its own",
+        arguments: [
+            (["light.a"], ["transition": .integer(2)], ["entity_id": .string("light.a"), "transition": .integer(2)]),
+            (["light.a", "light.b"], [:], ["entity_id": .array([.string("light.a"), .string("light.b")])]),
+            (["light.a"], ["entity_id": .string("light.data")], ["entity_id": .string("light.a")]),
+            ([], ["entity_id": .string("light.data")], ["entity_id": .string("light.data")]),
+        ] as [([String], [String: JSONValue], [String: JSONValue])])
+    func buildsBody(entityIDs: [String], data: [String: JSONValue], body: [String: JSONValue]) throws {
+        #expect(try ServiceCall(Shortcut(action: "light.turn_on", entityIDs: entityIDs, data: data)).body == body)
     }
 
     @Test("knows the entities it names, however they were written")
@@ -54,8 +37,8 @@ struct ServiceCallTests {
     @Test(
         "rejects action names that could change the request path",
         arguments: [
-            "", "light", "light.", ".toggle", "light.toggle.now", "light/toggle", "../config.x", "light.tog gle",
-            "light.toggle?x", "łight.toggle",
+            "", "light", "light.", ".toggle", "light.toggle.now", "light/toggle", "light.toggle/x", "../config.x",
+            "light.tog gle", "light.toggle?x", "łight.toggle",
         ])
     func rejectsBadActions(action: String) {
         #expect(throws: HomeAssistantError.invalidAction(action)) { try ServiceCall(Shortcut(action: action)) }

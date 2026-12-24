@@ -1,6 +1,6 @@
 import Foundation
 
-public enum KeyComboError: Error, Equatable, Sendable {
+public enum KeyComboError: Error, Equatable {
     case empty
     case missingKey
     case unknownKey(String)

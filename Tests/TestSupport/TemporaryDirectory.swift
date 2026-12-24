@@ -24,13 +24,4 @@ public final class TemporaryDirectory {
     public func file(_ name: String) -> URL {
         url.appendingPathComponent(name)
     }
-
-    public var contents: [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: url.path)) ?? []).sorted()
-    }
-}
-
-public func permissions(of url: URL) throws -> Int {
-    let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-    return (attributes[.posixPermissions] as? NSNumber)?.intValue ?? -1
 }

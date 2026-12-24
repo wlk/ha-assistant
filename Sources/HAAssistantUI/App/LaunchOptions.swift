@@ -1,20 +1,16 @@
 import Foundation
 
 /// Where this launch keeps its configuration, and which app it is.
-struct LaunchOptions: Equatable {
-    let configFile: URL
-
+enum LaunchOptions {
     /// - Parameter arguments: command line without the program name. `--config <path>` picks another file.
-    init(
+    static func configFile(
         arguments: [String] = Array(CommandLine.arguments.dropFirst()),
         applicationSupport: URL = .applicationSupportDirectory
-    ) {
-        let position = arguments.firstIndex(of: "--config").map { $0 + 1 }
-        if let position, arguments.indices.contains(position) {
-            configFile = URL(fileURLWithPath: (arguments[position] as NSString).expandingTildeInPath)
-        } else {
-            configFile = applicationSupport.appending(path: Self.folderName).appending(path: "config.json")
+    ) -> URL {
+        if let path = arguments.drop(while: { $0 != "--config" }).dropFirst().first {
+            return URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
         }
+        return applicationSupport.appending(path: folderName).appending(path: "config.json")
     }
 
     /// Tells this app from others. An executable that was started without its bundle counts as the same app.

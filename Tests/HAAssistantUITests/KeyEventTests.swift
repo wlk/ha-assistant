@@ -21,14 +21,11 @@ struct KeyEventTests {
         #expect(Modifiers(carbon: carbon) == modifiers)
     }
 
-    @Test("ignores flags that are not shortcut modifiers")
-    func irrelevantFlags() {
-        #expect(Modifiers([.capsLock, .function, .numericPad, .command]) == .command)
-    }
-
-    @Test("reads a combination from a key event")
+    @Test("reads a combination from a key event, and ignores flags that are not shortcut modifiers")
     func readsEvent() throws {
-        #expect(KeyCombo(try keyEvent(kVK_ANSI_L, [.control, .option]))?.configString == "ctrl+opt+l")
+        let flags: NSEvent.ModifierFlags = [.control, .option, .capsLock, .function, .numericPad]
+        #expect(KeyCombo(try keyEvent(kVK_ANSI_L, flags))?.configString == "ctrl+opt+l")
+        #expect(Modifiers([.command, .capsLock, .function, .numericPad]) == .command)
         #expect(KeyCombo(try keyEvent(kVK_CapsLock, [])) == nil)
     }
 
@@ -74,13 +71,8 @@ struct KeyEventTests {
             entry(code: kVK_F5, modifiers: cmdKey | Int(kEventKeyModifierFnMask), enabled: true),
             entry(code: kVK_ANSI_F, modifiers: controlKey | Int(kEventKeyModifierFnMask), enabled: true),
         ]
-        #expect(SystemShortcuts.contains(try KeyCombo(parsing: "cmd+f5"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+f"), in: entries))
-        #expect(SystemShortcuts.contains(try KeyCombo(parsing: "cmd+space"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+space"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "cmd+l"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "f11"), in: entries))
-        #expect(!SystemShortcuts.contains(try KeyCombo(parsing: "ctrl+opt+shift+cmd+f19")))
+        #expect(SystemShortcuts.combos(in: entries).map(\.configString).sorted() == ["cmd+f5", "cmd+space"])
         #expect(!SystemShortcuts.current.isEmpty)
+        #expect(!SystemShortcuts.current.contains(try KeyCombo(parsing: "ctrl+opt+shift+cmd+f19")))
     }
 }

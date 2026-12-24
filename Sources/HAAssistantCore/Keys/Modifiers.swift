@@ -42,7 +42,7 @@ extension Modifiers {
     }
 
     /// Symbols shown in menus, for example `⌃⌥`.
-    public var symbols: String {
+    var symbols: String {
         Self.spellings.filter { contains($0.modifier) }.map(\.symbol).joined()
     }
 }

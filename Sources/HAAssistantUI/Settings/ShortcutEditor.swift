@@ -77,14 +77,7 @@ final class ShortcutEditor: NSViewController, NSTextViewDelegate {
         dataView.isAutomaticSpellingCorrectionEnabled = false
         dataView.autoresizingMask = .width
         dataView.textContainerInset = NSSize(width: 2, height: 4)
-
-        let scrollView = NSScrollView()
-        scrollView.documentView = dataView
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
-        scrollView.borderType = .bezelBorder
-        scrollView.heightAnchor.constraint(equalToConstant: 84).isActive = true
-        return scrollView
+        return SettingsLayout.scrollView(for: dataView, height: 84)
     }
 
     // MARK: Showing

@@ -1,5 +1,3 @@
-import Foundation
-
 /// Where Home Assistant lives and how to sign in.
 public struct ServerConfig: Equatable, Sendable, CopyUpdating {
     public static let defaultURL = "http://homeassistant.local:8123"

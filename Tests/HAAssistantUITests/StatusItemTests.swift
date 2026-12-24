@@ -49,36 +49,36 @@ struct StatusItemTests {
         #expect(reported.value == 1)
     }
 
-    @Test("a failure is reported once and stays until the menu has been opened")
-    func failure() async throws {
-        let fixture = try ModelFixture(.sample, transport: StubTransport(status: 401))
+    @Test(
+        "a failure is reported once and stays until the menu has been opened. No answer looks different",
+        arguments: [
+            (StubTransport(status: 401), MenuBarIcon.attention), (StubTransport(failure: .timedOut), .unsure),
+        ])
+    func failure(transport: StubTransport, icon: MenuBarIcon) async throws {
+        let fixture = try ModelFixture(.sample, transport: transport)
         let item = item(for: fixture)
         await run(on: fixture)
-        #expect(item.shownIcon == .attention)
+        #expect(item.shownIcon == icon)
         try fixture.model.update { $0.addingShortcut() }
-        #expect(item.shownIcon == .attention)
+        #expect(item.shownIcon == icon)
         #expect(reported.value == 1)
         item.menuWillOpen(menu)
         #expect(item.shownIcon == .idle)
     }
 
-    @Test("an action without an answer looks different from a failed one")
-    func noAnswer() async throws {
-        let fixture = try ModelFixture(.sample, transport: StubTransport(failure: .timedOut))
-        let item = item(for: fixture)
-        await run(on: fixture)
-        #expect(item.shownIcon == .unsure)
-        #expect(reported.value == 1)
-    }
-
+    /// An open menu does not show what happens now.
     @Test("a failure that arrives while the menu is open can still be seen afterwards")
     func failureWhileOpen() async throws {
         let fixture = try ModelFixture(.sample, transport: StubTransport(status: 401))
         let item = item(for: fixture)
-        item.menuWillOpen(menu)
-        await run(on: fixture)
-        item.menuDidClose(menu)
-        #expect(item.shownIcon == .attention)
+        // Twice, because the same failure again is a new one.
+        for count in 1...2 {
+            item.menuWillOpen(menu)
+            await run(on: fixture)
+            item.menuDidClose(menu)
+            #expect(item.shownIcon == .attention)
+            #expect(reported.value == count)
+        }
     }
 
     @Test("shows a broken config file until it is repaired")

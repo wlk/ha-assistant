@@ -25,21 +25,16 @@ struct CarbonHotKeysTests {
         pressHotKey(id: id, signature: signature)
     }
 
-    @Test("runs the action that belongs to the pressed keys")
+    @Test("runs the action that belongs to the pressed keys, and leaves the hot keys of other code alone")
     func runsMatchingAction() throws {
         try register("f18")
         try register("f19")
+        #expect(press(id: 1, signature: 1) == OSStatus(eventNotHandledErr))
+        // There are only two.
+        #expect(press(id: 3) == OSStatus(eventNotHandledErr))
         #expect(press(id: 2) == noErr)
         #expect(press(id: 1) == noErr)
         #expect(log.presses == ["f19", "f18"])
-    }
-
-    @Test("ignores unknown hot keys and those of other code")
-    func ignoresForeignEvents() throws {
-        try register("f18")
-        #expect(press(id: 7) == OSStatus(eventNotHandledErr))
-        #expect(press(id: 1, signature: 1) == OSStatus(eventNotHandledErr))
-        #expect(log.presses.isEmpty)
     }
 
     @Test("reports keys that are already taken")
@@ -48,10 +43,22 @@ struct CarbonHotKeysTests {
         #expect(throws: HotKeyError.rejected(status: OSStatus(eventHotKeyExistsErr))) { try register("f18") }
     }
 
-    @Test("refuses keys macOS uses itself, because their presses never arrive")
-    func refusesSystemShortcuts() {
-        let hotKeys = CarbonHotKeys(isTakenBySystem: { $0.key.name == "f17" })
-        #expect(throws: HotKeyError.usedBySystem) { try hotKeys.register(KeyCombo(parsing: "f17")) {} }
+    @Test("refuses keys macOS uses itself, because their presses never arrive. It asks once for a set of hot keys")
+    func refusesSystemShortcuts() throws {
+        let combo = try KeyCombo(parsing: "ctrl+opt+shift+cmd+f17")
+        var questions = 0
+        var taken: Set = [combo]
+        let hotKeys = CarbonHotKeys {
+            questions += 1
+            return taken
+        }
+        for _ in 1...2 { #expect(throws: HotKeyError.usedBySystem) { try hotKeys.register(combo) {} } }
+        #expect(questions == 1)
+
+        // Somebody frees the keys in System Settings. That counts for the next set.
+        taken = []
+        hotKeys.unregisterAll()
+        try hotKeys.register(combo) {}
     }
 
     @Test("a late event for a removed hot key runs nothing, not even the action registered after it")
