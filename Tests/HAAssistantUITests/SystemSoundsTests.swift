@@ -33,9 +33,9 @@ struct SystemSoundsTests {
 
     @Test("the user's own sound wins over one of macOS with the same name")
     func order() {
-        #expect(sounds.file(named: "Ping")?.lastPathComponent == "Ping.wav")
-        #expect(sounds.file(named: "Basso")?.lastPathComponent == "Basso.aiff")
-        #expect(sounds.file(named: "Gone") == nil)
+        #expect(sounds.files["Ping"]?.lastPathComponent == "Ping.wav")
+        #expect(sounds.files["Basso"]?.lastPathComponent == "Basso.aiff")
+        #expect(sounds.files["Gone"] == nil)
     }
 
     @Test(
