@@ -112,18 +112,19 @@ final class GeneralPane: NSViewController {
 
     // A failed save shows up in `configNote`, because the model reports it to its observers.
 
-    // A field that says what the model knows has nothing to save, even if the file was changed in the meantime.
-
     @objc private func saveAddress() {
-        let address = addressField.stringValue
-        guard address != model.editedConfig.server.url else { return }
-        try? model.update(retryLater: true) { $0.setting(\.server.url, to: address) }
+        save(\.server.url, from: addressField)
     }
 
     @objc private func saveToken() {
-        let token = tokenField.stringValue
-        guard token != model.editedConfig.server.token else { return }
-        try? model.update(retryLater: true) { $0.setting(\.server.token, to: token) }
+        save(\.server.token, from: tokenField)
+    }
+
+    /// A field that says what the model knows has nothing to save, even if the file was changed in the meantime.
+    private func save(_ setting: WritableKeyPath<AppConfig, String>, from field: NSTextField) {
+        let text = field.stringValue
+        guard text != model.editedConfig[keyPath: setting] else { return }
+        try? model.update(retryLater: true) { $0.setting(setting, to: text) }
     }
 
     @objc private func saveLaunchAtLogin() {
