@@ -1,7 +1,7 @@
 import Foundation
 
 /// The origin of a Home Assistant server. Paths are dropped, so a dashboard link can be pasted as is.
-public struct ServerAddress: Equatable, Sendable {
+public struct ServerAddress: Sendable {
     private let scheme: String
     private let host: String
     private let port: Int?
@@ -22,7 +22,7 @@ public struct ServerAddress: Equatable, Sendable {
     }
 
     /// For example `http://homeassistant.local:8123`.
-    public var origin: String {
+    var origin: String {
         let suffix = port.map { ":\($0)" } ?? ""
         return "\(scheme)://\(host)\(suffix)"
     }

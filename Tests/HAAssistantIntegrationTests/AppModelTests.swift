@@ -286,8 +286,8 @@ struct AppModelTests {
 
     @Test(
         "a pause releases the keys, and observers hear about those that are taken once it ends",
-        arguments: [ShortcutEngine.PauseReason.menu, .recording])
-    func observersHearLateProblems(reason: ShortcutEngine.PauseReason) throws {
+        arguments: [PauseReason.menu, .recording])
+    func observersHearLateProblems(reason: PauseReason) throws {
         let model = try startedModel(savedConfig)
         let owner = NSObject()
         var count = 0

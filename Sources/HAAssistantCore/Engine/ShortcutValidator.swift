@@ -1,5 +1,7 @@
+import Foundation
+
 /// Why a shortcut cannot be used.
-public enum ShortcutProblem: Equatable, Sendable {
+public enum ShortcutProblem: Error, Equatable {
     case missingKeys
     case invalidKeys(KeyComboError)
     case needsModifier
@@ -13,63 +15,49 @@ public enum ShortcutProblem: Equatable, Sendable {
     public var message: String {
         switch self {
         case .missingKeys: "Record a shortcut."
-        case .invalidKeys(let error): error.errorDescription ?? "The keys are not valid."
+        case .invalidKeys(let error): error.localizedDescription
         case .needsModifier: "Add ⌃ or ⌘. Otherwise this key would stop working for typing."
         case .duplicateKeys(let name): "“\(name)” already uses these keys."
         case .missingAction: "Choose an action, such as light.toggle."
-        case .invalidAction(let text):
-            HomeAssistantError.invalidAction(text).errorDescription ?? "The action is not valid."
-        case .invalidEntity(let text):
-            HomeAssistantError.invalidEntity(text).errorDescription ?? "The entity is not valid."
+        case .invalidAction(let text): HomeAssistantError.invalidAction(text).localizedDescription
+        case .invalidEntity(let text): "“\(text)” is not an entity. Example: light.desk"
         case .usedBySystem: "macOS uses these keys itself. Choose others."
         case .registrationFailed: "macOS did not accept these keys. Choose others."
         }
     }
 }
 
-public enum ShortcutValidator {
+enum ShortcutValidator {
     /// Finds the first problem of each shortcut, keyed by position. Usable shortcuts are absent.
-    public static func problems(in shortcuts: [Shortcut]) -> [Int: ShortcutProblem] {
+    static func problems(in shortcuts: [Shortcut]) -> [Int: ShortcutProblem] {
         var owners: [KeyCombo: String] = [:]
         var problems: [Int: ShortcutProblem] = [:]
         for (index, shortcut) in shortcuts.enumerated() {
-            switch check(shortcut) {
-            case .failure(let problem):
-                problems[index] = problem.reason
-            case .success(let combo) where shortcut.isEnabled:
-                if let owner = owners[combo] {
-                    problems[index] = .duplicateKeys(usedBy: owner)
-                } else {
-                    owners[combo] = shortcut.title
-                }
-            case .success:
-                break
+            do throws(ShortcutProblem) {
+                let combo = try check(shortcut)
+                guard shortcut.isEnabled else { continue }
+                if let owner = owners[combo] { throw .duplicateKeys(usedBy: owner) }
+                owners[combo] = shortcut.title
+            } catch {
+                problems[index] = error
             }
         }
         return problems
     }
 
-    private struct Rejection: Error {
-        let reason: ShortcutProblem
-    }
-
-    private static func check(_ shortcut: Shortcut) -> Result<KeyCombo, Rejection> {
+    /// Checks a shortcut on its own.
+    /// - Returns: its keys.
+    private static func check(_ shortcut: Shortcut) throws(ShortcutProblem) -> KeyCombo {
         let combo: KeyCombo
         do {
             combo = try KeyCombo(parsing: shortcut.keys)
         } catch {
-            return .failure(Rejection(reason: error == .empty ? .missingKeys : .invalidKeys(error)))
+            throw error == .empty ? .missingKeys : .invalidKeys(error)
         }
-        guard combo.isUsableGlobally else { return .failure(Rejection(reason: .needsModifier)) }
-        guard !shortcut.action.allSatisfy(\.isWhitespace) else {
-            return .failure(Rejection(reason: .missingAction))
-        }
-        guard ActionName(shortcut.action) != nil else {
-            return .failure(Rejection(reason: .invalidAction(shortcut.action)))
-        }
-        if let entity = shortcut.entityIDs.first(where: { !EntityID.isValid($0) }) {
-            return .failure(Rejection(reason: .invalidEntity(entity)))
-        }
-        return .success(combo)
+        guard combo.isUsableGlobally else { throw .needsModifier }
+        guard !shortcut.action.allSatisfy(\.isWhitespace) else { throw .missingAction }
+        guard ActionName(shortcut.action) != nil else { throw .invalidAction(shortcut.action) }
+        if let entity = shortcut.entityIDs.first(where: { !EntityID.isValid($0) }) { throw .invalidEntity(entity) }
+        return combo
     }
 }

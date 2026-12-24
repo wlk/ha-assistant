@@ -90,11 +90,8 @@ private func handleFileEvents(
     _: UnsafePointer<FSEventStreamEventId>
 ) {
     guard let info else { return }
-    let watcherAddress = UInt(bitPattern: info)
+    let watcher = Unmanaged<ConfigWatcher>.fromOpaque(info).takeUnretainedValue()
     let changed = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as? [String] ?? []
     // The stream delivers on the main queue.
-    MainActor.assumeIsolated {
-        guard let info = UnsafeRawPointer(bitPattern: watcherAddress) else { return }
-        Unmanaged<ConfigWatcher>.fromOpaque(info).takeUnretainedValue().handle(changed)
-    }
+    MainActor.assumeIsolated { watcher.handle(changed) }
 }

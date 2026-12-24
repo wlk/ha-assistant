@@ -1,7 +1,9 @@
 import Foundation
 
 /// The name of a Home Assistant action, such as `light.toggle`.
-struct ActionName: Equatable {
+struct ActionName {
+    private static let allowedBytes = Set("abcdefghijklmnopqrstuvwxyz0123456789_".utf8)
+
     let domain: String
     let service: String
 
@@ -9,20 +11,13 @@ struct ActionName: Equatable {
     init?(_ text: String) {
         let parts = text.trimmingCharacters(in: .whitespaces).lowercased()
             .split(separator: ".", omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 2, parts.allSatisfy(Slug.isValid) else { return nil }
+        guard parts.count == 2, parts.allSatisfy(Self.isAllowed) else { return nil }
         self.domain = parts[0]
         self.service = parts[1]
     }
-}
 
-enum Slug {
-    static func isValid(_ text: String) -> Bool {
-        !text.isEmpty
-            && text.utf8.allSatisfy { byte in
-                (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
-                    || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
-                    || byte == UInt8(ascii: "_")
-            }
+    private static func isAllowed(_ part: String) -> Bool {
+        !part.isEmpty && part.utf8.allSatisfy(allowedBytes.contains)
     }
 }
 
@@ -40,7 +35,7 @@ enum EntityID {
 }
 
 /// One request to run an action.
-public struct ServiceCall: Equatable, Sendable {
+public struct ServiceCall: Sendable {
     let domain: String
     let service: String
     let body: [String: JSONValue]

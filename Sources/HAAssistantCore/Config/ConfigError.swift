@@ -1,7 +1,7 @@
 import Foundation
 
-public enum ConfigError: Error, Equatable, Sendable {
-    /// Not JSON, or a value of the wrong type. The text says where.
+public enum ConfigError: Error, Equatable {
+    /// Not JSON, an unknown setting, or a value of the wrong type. The text says where.
     case invalid(String)
     case unsupportedVersion(Int)
     case unreadable(String)

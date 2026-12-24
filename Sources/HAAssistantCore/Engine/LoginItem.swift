@@ -9,11 +9,11 @@ public enum LoginItemStatus: Sendable {
 }
 
 /// The step that brings macOS in line with `launch_at_login` in the config file.
-public enum LoginItemChange: Equatable, Sendable {
+enum LoginItemChange {
     case register
     case unregister
 
-    public init?(wanted: Bool, status: LoginItemStatus) {
+    init?(wanted: Bool, status: LoginItemStatus) {
         switch (wanted, status) {
         case (true, .disabled), (true, .unavailable): self = .register
         case (false, .enabled), (false, .needsApproval): self = .unregister

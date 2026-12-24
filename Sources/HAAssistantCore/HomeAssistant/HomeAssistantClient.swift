@@ -1,15 +1,20 @@
 import Foundation
 
 /// What a server says about itself.
-public struct Instance: Equatable, Sendable {
+public struct Instance: Equatable, Sendable, Decodable {
     public let name: String
     public let version: String
+
+    private enum CodingKeys: String, CodingKey {
+        case name = "location_name"
+        case version
+    }
 }
 
 /// Names offered while editing a shortcut.
-public struct Catalog: Equatable, Sendable {
+public struct Catalog: Sendable {
     public let actions: [String]
-    public let entities: [String]
+    let entities: [String]
 
     public init(actions: [String], entities: [String]) {
         self.actions = actions
@@ -26,7 +31,7 @@ public struct Catalog: Equatable, Sendable {
 
 /// Talks to Home Assistant over its REST API.
 /// See https://developers.home-assistant.io/docs/api/rest
-public struct HomeAssistantClient: Sendable {
+struct HomeAssistantClient {
     private static let timeoutRange: ClosedRange<Double> = 0.1...300
     /// Keeps a server from filling the screen with its messages.
     private static let longestDetail = 300
@@ -36,10 +41,7 @@ public struct HomeAssistantClient: Sendable {
     private let timeout: TimeInterval
     private let transport: any HTTPTransport
 
-    public init(
-        server: ServerConfig,
-        transport: any HTTPTransport = DefaultTransport.make()
-    ) throws(HomeAssistantError) {
+    init(server: ServerConfig, transport: any HTTPTransport) throws(HomeAssistantError) {
         self.address = try ServerAddress(parsing: server.url)
         self.token = server.token.trimmingCharacters(in: .whitespacesAndNewlines)
         self.timeout =
@@ -57,7 +59,7 @@ public struct HomeAssistantClient: Sendable {
     ///
     /// Sent once and never repeated: after a timeout the action may have run, and a second
     /// `toggle` would undo the first.
-    public func call(_ call: ServiceCall) async throws(HomeAssistantError) {
+    func call(_ call: ServiceCall) async throws(HomeAssistantError) {
         let answer = try await post(call)
         guard let changes = try? JSONDecoder().decode([Ignored].self, from: answer) else { throw .invalidResponse }
         guard changes.isEmpty else { return }
@@ -99,21 +101,11 @@ public struct HomeAssistantClient: Sendable {
     }
 
     /// Checks address and token without changing anything.
-    public func instance() async throws(HomeAssistantError) -> Instance {
-        struct Response: Decodable {
-            let locationName: String
-            let version: String
-
-            enum CodingKeys: String, CodingKey {
-                case locationName = "location_name"
-                case version
-            }
-        }
-        let response: Response = try await get("/api/config")
-        return Instance(name: response.locationName, version: response.version)
+    func instance() async throws(HomeAssistantError) -> Instance {
+        try await get("/api/config")
     }
 
-    public func catalog() async throws(HomeAssistantError) -> Catalog {
+    func catalog() async throws(HomeAssistantError) -> Catalog {
         struct Entity: Decodable {
             let id: String
 

@@ -8,7 +8,7 @@ struct GuardedTransport: HTTPTransport {
     private let allowedOrigin: String?
     private let wrapped: any HTTPTransport
 
-    /// - Parameter allowedOrigin: address of the mock server. Ignored unless it is on this Mac, and on
+    /// - Parameter allowedOrigin: address of the mock server. Ignored if it is not on this Mac, or if it uses
     ///   Home Assistant's own port, where the real one or a tunnel to it may be listening.
     init(allowedOrigin: String?, wrapping wrapped: any HTTPTransport) {
         let address = allowedOrigin.flatMap { try? ServerAddress(parsing: $0) }

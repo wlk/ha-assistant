@@ -1,6 +1,7 @@
 import Foundation
-import HAAssistantCore
 import Testing
+
+@testable import HAAssistantCore
 
 @Suite("README")
 struct ReadmeTests {

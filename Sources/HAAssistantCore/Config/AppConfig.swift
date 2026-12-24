@@ -2,9 +2,9 @@ import Foundation
 
 /// Everything the app remembers. Stored as one JSON file.
 public struct AppConfig: Equatable, Sendable, CopyUpdating {
-    public static let currentVersion = 1
+    private static let currentVersion = 1
 
-    public let version: Int
+    let version = currentVersion
     public var server: ServerConfig
     public var launchAtLogin: Bool
     public var notifications: NotificationsConfig
@@ -16,7 +16,6 @@ public struct AppConfig: Equatable, Sendable, CopyUpdating {
         notifications: NotificationsConfig = NotificationsConfig(),
         shortcuts: [Shortcut] = []
     ) {
-        self.version = Self.currentVersion
         self.server = server
         self.launchAtLogin = launchAtLogin
         self.notifications = notifications
@@ -48,7 +47,7 @@ extension AppConfig: Codable {
         )
     }
 
-    public static func decode(from data: Data) throws(ConfigError) -> AppConfig {
+    static func decode(from data: Data) throws(ConfigError) -> AppConfig {
         do {
             return try JSONDecoder().decode(AppConfig.self, from: data)
         } catch let error as ConfigError {
@@ -61,7 +60,7 @@ extension AppConfig: Codable {
     }
 
     /// Indented JSON with a stable key order, so the file is pleasant to edit and to diff.
-    public func encoded() throws -> Data {
+    func encoded() throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(self) + Data("\n".utf8)
