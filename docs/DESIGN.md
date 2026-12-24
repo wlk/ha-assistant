@@ -152,16 +152,18 @@ next to it.
 `scripts/test.sh` insists on the summary at the end of every test run. Swift Package Manager takes a test process
 that ends early for a success, and AppKit can end one by stopping the run loop.
 
-GitHub Actions runs all of this for every pull request, on one machine with macOS 27. The actions are pinned to
-commits, and Dependabot proposes updates.
+GitHub Actions runs all of this and `make dry` for every pull request, on one machine with macOS 27. The actions are
+pinned to commits, and Dependabot proposes updates.
 
-Two more checks report and never fail a build. `make crap` lists functions that are complex and poorly tested, with
-[crapper](https://github.com/unclebob/crapper). `make dry` lists code that looks alike, with
-[dryer](https://github.com/unclebob/dryer). They belong to [ub-mode](https://github.com/unclebob/ub-mode), a skill for
-coding agents in `.claude/skills/ub-mode`. It is a copy of commit `3da62bf` with three changes: it names the commands
-of this project, it ends with a pull request, and it leaves out the mutator tool, because Muter does that job here.
-`scripts/quality.sh` pins both tools and what they download, and has crapper read the results of `make coverage`. On its
-own, crapper would run the tests outside the network sandbox.
+Two more checks look at the code itself. `make dry` fails if two functions or computed properties are at least 80 %
+alike, with [dryer](https://github.com/unclebob/dryer). It skips initializers and anything under four lines.
+`make crap` lists functions that are complex and poorly tested, with [crapper](https://github.com/unclebob/crapper).
+It only reports, and is not part of CI. Both belong to
+[ub-mode](https://github.com/unclebob/ub-mode), a skill for coding agents in `.claude/skills/ub-mode`. It is a copy of
+commit `3da62bf` with three changes: it names the commands of this project, it ends with a pull request, and it leaves
+out the mutator tool, because Muter does that job here. `scripts/quality.sh` pins both tools and what they download,
+and has crapper read the results of `make coverage`. On its own, crapper would run the tests outside the network
+sandbox.
 
 What still needs a person: a physical key press while another app is in front, the permission prompts for the local
 network and for notifications, and a look at the menu bar icon. To see a notification, run `make dev` and press the

@@ -136,7 +136,7 @@ make test         # unit, integration and end-to-end tests
 make coverage     # tests plus line coverage, at least 80 %
 make mutation     # changes the code in many small ways and checks that the tests notice
 make crap         # lists functions that are complex and poorly tested
-make dry          # lists code that looks alike
+make dry          # checks that no two functions look alike
 make smoke        # starts the finished app in a throwaway setup
 make lint
 ```
