@@ -49,7 +49,7 @@ final class GeneralPane: NSViewController {
             ("Access token", tokenField),
             (
                 "",
-                Self.buttons([
+                NSStackView(views: [
                     NSButton(title: "Test Connection", target: self, action: #selector(testConnection)),
                     NSButton(title: "Create Token…", target: self, action: #selector(createToken)),
                 ])
@@ -58,7 +58,7 @@ final class GeneralPane: NSViewController {
             ("Startup", loginCheckbox),
             ("", loginNote),
             ("Config file", path),
-            ("", Self.buttons([NSButton(title: "Show in Finder", target: self, action: #selector(showConfigFile))])),
+            ("", NSButton(title: "Show in Finder", target: self, action: #selector(showConfigFile))),
             ("", configNote),
         ])
         for field in [addressField, tokenField] {
@@ -67,10 +67,6 @@ final class GeneralPane: NSViewController {
         view = SettingsLayout.pane(containing: form)
         connectionNote.show(nil)
         refresh()
-    }
-
-    private static func buttons(_ buttons: [NSButton]) -> NSView {
-        NSStackView(views: buttons)
     }
 
     private func refresh() {

@@ -10,13 +10,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settings: SettingsWindowController?
     private var watcher: ConfigWatcher?
 
-    override public convenience init() {
-        self.init(
-            model: AppModel(
-                store: ConfigStore(fileURL: LaunchOptions().configFile), hotKeys: CarbonHotKeys(),
-                loginItem: SystemLoginItem()))
-    }
-
     init(model: AppModel, sounds: any SoundPlaying = SystemSounds()) {
         self.model = model
         self.sounds = sounds
@@ -25,7 +18,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Runs the app until it quits.
     public static func main() {
         let app = NSApplication.shared
-        let delegate = AppDelegate()
+        let delegate = AppDelegate(
+            model: AppModel(
+                store: ConfigStore(fileURL: LaunchOptions.configFile()), hotKeys: CarbonHotKeys(),
+                loginItem: SystemLoginItem()))
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }

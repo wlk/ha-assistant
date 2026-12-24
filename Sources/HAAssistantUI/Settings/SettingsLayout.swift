@@ -4,7 +4,7 @@ import HAAssistantCore
 /// Building blocks shared by the settings panes.
 enum SettingsLayout {
     static let margin: CGFloat = 20
-    static let paneWidth: CGFloat = 680
+    private static let paneWidth: CGFloat = 680
     static let lostEditMessage = "The config file was changed. Your last edit here was not saved."
     /// Strong enough to shrink the window to the form, too weak to squeeze the controls in it.
     private static let formHugging = NSLayoutConstraint.Priority(600)
@@ -46,6 +46,17 @@ enum SettingsLayout {
         (field.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = true
         field.lineBreakMode = .byTruncatingTail
         field.usesSingleLineMode = true
+    }
+
+    /// A frame around a list or a text area, with a scroll bar if there is more to see.
+    static func scrollView(for content: NSView, height: CGFloat) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.documentView = content
+        scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .bezelBorder
+        scrollView.heightAnchor.constraint(equalToConstant: height).isActive = true
+        return scrollView
     }
 
     /// Puts content into a pane with the usual margins.

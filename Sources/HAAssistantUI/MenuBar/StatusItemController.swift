@@ -8,7 +8,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
     private let model: AppModel
-    private let openSettings: () -> Void
+    private let content: MenuContent
     private let onOutcome: (AppModel.Outcome) -> Void
     private var indicator: OutcomeIndicator
     private var revert: Task<Void, Never>?
@@ -19,7 +19,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         onOutcome: @escaping (AppModel.Outcome) -> Void
     ) {
         self.model = model
-        self.openSettings = openSettings
+        self.content = MenuContent(model: model, openSettings: openSettings)
         self.onOutcome = onOutcome
         self.indicator = OutcomeIndicator(lastSeen: model.lastOutcome)
         super.init()
@@ -35,7 +35,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     // MARK: NSMenuDelegate
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.items = MenuContent(model: model, openSettings: openSettings).items()
+        menu.items = content.items()
     }
 
     /// While the menu is open it reacts to the same keys itself. Without the pause, macOS would hold the
@@ -62,7 +62,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         let icon = model.configError == nil ? indicator.icon : .attention
         statusItem.button?.image = icon.image
-        statusItem.button?.toolTip = MenuContent(model: model, openSettings: openSettings).message ?? "HA assistant"
+        statusItem.button?.toolTip = content.message ?? "HA assistant"
 
         revert?.cancel()
         guard icon == .done else { return }
@@ -77,7 +77,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
 /// Decides which icon to show. Success is confirmed briefly, a failure stays until it has been seen.
 struct OutcomeIndicator: Equatable {
-    private(set) var icon: MenuBarIcon = .idle
+    let icon: MenuBarIcon
     private let lastSeen: AppModel.Outcome?
 
     init(lastSeen: AppModel.Outcome?, icon: MenuBarIcon = .idle) {

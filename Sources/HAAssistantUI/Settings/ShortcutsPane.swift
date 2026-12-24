@@ -90,12 +90,6 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
         table.delegate = self
         table.setAccessibilityLabel("Shortcuts")
 
-        let scrollView = NSScrollView()
-        scrollView.documentView = table
-        scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = true
-        scrollView.borderType = .bezelBorder
-
         addRemoveControl.segmentCount = 2
         addRemoveControl.trackingMode = .momentary
         addRemoveControl.target = self
@@ -106,13 +100,11 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
             addRemoveControl.setToolTip("\(label) shortcut", forSegment: segment)
         }
 
+        let scrollView = SettingsLayout.scrollView(for: table, height: 300)
+        scrollView.widthAnchor.constraint(equalToConstant: 260).isActive = true
         let list = NSStackView(views: [scrollView, addRemoveControl])
         list.orientation = .vertical
         list.alignment = .leading
-        NSLayoutConstraint.activate([
-            scrollView.widthAnchor.constraint(equalToConstant: 260),
-            scrollView.heightAnchor.constraint(equalToConstant: 300),
-        ])
         return list
     }
 
@@ -189,7 +181,6 @@ final class ShortcutsPane: NSViewController, NSTableViewDataSource, NSTableViewD
 
     /// Saves what is being typed. Asks first if it cannot be saved.
     /// - Returns: false if the user wants to go on editing.
-    @discardableResult
     func finishEditing() -> Bool {
         if editor.isEditing { view.window?.makeFirstResponder(nil) }
         guard editor.dataError != nil, let shortcut = editor.shortcut else { return true }

@@ -16,8 +16,7 @@ enum MenuBarIcon: CaseIterable {
         let image = NSImage(size: Self.size, flipped: true) { _ in
             NSColor.black.setStroke()
             NSColor.black.setFill()
-            Self.roof.stroke()
-            Self.key.fill()
+            Self.drawRoofAndKey()
 
             NSGraphicsContext.current?.compositingOperation = .destinationOut
             cutOutSymbol()
@@ -37,16 +36,9 @@ enum MenuBarIcon: CaseIterable {
         }
     }
 
-    private static var roof: NSBezierPath {
-        let path = polyline([(2.1, 8.4), (9, 2.1), (15.9, 8.4)])
-        path.lineWidth = 2
-        path.lineCapStyle = .round
-        path.lineJoinStyle = .round
-        return path
-    }
-
-    private static var key: NSBezierPath {
-        NSBezierPath(roundedRect: NSRect(x: 4, y: 7.9, width: 10, height: 8.6), xRadius: 2.2, yRadius: 2.2)
+    private static func drawRoofAndKey() {
+        strokeLine([(2.1, 8.4), (9, 2.1), (15.9, 8.4)], width: 2)
+        NSBezierPath(roundedRect: NSRect(x: 4, y: 7.9, width: 10, height: 8.6), xRadius: 2.2, yRadius: 2.2).fill()
     }
 
     private func cutOutSymbol() {
@@ -63,9 +55,9 @@ enum MenuBarIcon: CaseIterable {
         }
     }
 
-    private static func strokeLine(_ points: [(x: CGFloat, y: CGFloat)]) {
+    private static func strokeLine(_ points: [(x: CGFloat, y: CGFloat)], width: CGFloat = 1.5) {
         let line = polyline(points)
-        line.lineWidth = 1.5
+        line.lineWidth = width
         line.lineCapStyle = .round
         line.lineJoinStyle = .round
         line.stroke()
@@ -77,11 +69,8 @@ enum MenuBarIcon: CaseIterable {
     }
 
     private static func polyline(_ points: [(x: CGFloat, y: CGFloat)]) -> NSBezierPath {
-        let path = NSBezierPath()
-        for (index, point) in points.enumerated() {
-            let point = NSPoint(x: point.x, y: point.y)
-            if index == 0 { path.move(to: point) } else { path.line(to: point) }
-        }
-        return path
+        let path = CGMutablePath()
+        path.addLines(between: points.map { CGPoint(x: $0.x, y: $0.y) })
+        return NSBezierPath(cgPath: path)
     }
 }

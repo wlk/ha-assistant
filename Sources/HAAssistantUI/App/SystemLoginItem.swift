@@ -3,7 +3,7 @@ import HAAssistantCore
 import ServiceManagement
 
 /// A copy in a build folder would be replaced or deleted sooner or later.
-struct NotInstalledError: LocalizedError {
+private struct NotInstalledError: LocalizedError {
     let errorDescription: String? = "Move HA assistant to the Applications folder to open it at login."
 }
 

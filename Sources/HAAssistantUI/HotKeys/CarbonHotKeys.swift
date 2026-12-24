@@ -70,12 +70,9 @@ nonisolated private func handleHotKeyEvent(
         event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
         MemoryLayout<EventHotKeyID>.size, nil, &id)
     guard status == noErr else { return status }
+    guard let context else { return OSStatus(eventNotHandledErr) }
 
-    let address = UInt(bitPattern: context)
-    let pressed = id
+    let hotKeys = Unmanaged<CarbonHotKeys>.fromOpaque(context).takeUnretainedValue()
     // Carbon delivers events on the main thread.
-    return MainActor.assumeIsolated {
-        guard let context = UnsafeRawPointer(bitPattern: address) else { return OSStatus(eventNotHandledErr) }
-        return Unmanaged<CarbonHotKeys>.fromOpaque(context).takeUnretainedValue().press(pressed)
-    }
+    return MainActor.assumeIsolated { [id] in hotKeys.press(id) }
 }

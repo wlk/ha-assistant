@@ -28,8 +28,7 @@ struct MenuContent {
             item.toolTip = problem.message
             return item
         }
-        let model = model
-        let item = NSMenuItem(shortcut.title) { model.run(shortcut) }
+        let item = NSMenuItem(shortcut.title) { [model] in model.run(shortcut) }
         if let combo = try? KeyCombo(parsing: shortcut.keys) {
             let equivalent = combo.menuKeyEquivalent
             // The character already fits the current layout. macOS must not translate it again.
@@ -42,7 +41,7 @@ struct MenuContent {
 
     private var messageItems: [NSMenuItem] {
         guard let message else { return [] }
-        return [Self.wrappingNote(message, width: Self.messageWidth), .separator()]
+        return [Self.wrappingNote(message), .separator()]
     }
 
     /// The one thing worth knowing right now.
@@ -61,11 +60,11 @@ struct MenuContent {
     }
 
     /// Menu titles do not wrap, and error messages are too long for one line.
-    private static func wrappingNote(_ text: String, width: CGFloat) -> NSMenuItem {
+    private static func wrappingNote(_ text: String) -> NSMenuItem {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .menuFont(ofSize: NSFont.smallSystemFontSize)
         label.textColor = .secondaryLabelColor
-        label.preferredMaxLayoutWidth = width
+        label.preferredMaxLayoutWidth = messageWidth
         label.translatesAutoresizingMaskIntoConstraints = false
 
         let container = NSView()
@@ -75,7 +74,7 @@ struct MenuContent {
             label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
             label.topAnchor.constraint(equalTo: container.topAnchor, constant: 3),
             label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -3),
-            label.widthAnchor.constraint(equalToConstant: width),
+            label.widthAnchor.constraint(equalToConstant: messageWidth),
         ])
         container.frame.size = container.fittingSize
 

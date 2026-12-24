@@ -75,7 +75,7 @@ struct AppShellTests {
     func launchOptions() {
         let support = URL(fileURLWithPath: "/Support")
         func path(_ arguments: String...) -> String {
-            LaunchOptions(arguments: arguments, applicationSupport: support).configFile.path
+            LaunchOptions.configFile(arguments: arguments, applicationSupport: support).path
         }
         #expect(path("--config", "/tmp/a.json") == "/tmp/a.json")
         #expect(path("--config", "~/a.json") == NSHomeDirectory() + "/a.json")

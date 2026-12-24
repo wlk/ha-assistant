@@ -1,5 +1,4 @@
 import AppKit
-import Carbon.HIToolbox
 import HAAssistantCore
 
 /// A button that shows a key combination and records a new one when clicked.
