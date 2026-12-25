@@ -54,14 +54,15 @@ final class ShortcutEngine {
         guard pauseReasons.isEmpty else { return }
 
         refused = [:]
-        for (index, shortcut) in shortcuts.enumerated() where shortcut.isEnabled && invalid[index] == nil {
-            if let problem = register(shortcut, combo: combos[index]) { refused[index] = problem }
+        // Only enabled, usable shortcuts have a parsed combo. The rest are skipped here.
+        for (index, shortcut) in shortcuts.enumerated() {
+            guard let combo = combos[index] else { continue }
+            if let problem = register(shortcut, combo: combo) { refused[index] = problem }
         }
     }
 
-    private func register(_ shortcut: Shortcut, combo: KeyCombo?) -> ShortcutProblem? {
+    private func register(_ shortcut: Shortcut, combo: KeyCombo) -> ShortcutProblem? {
         do throws(HotKeyError) {
-            guard let combo else { return nil }
             try hotKeys.register(combo) { [onTrigger] in onTrigger(shortcut) }
             return nil
         } catch {
