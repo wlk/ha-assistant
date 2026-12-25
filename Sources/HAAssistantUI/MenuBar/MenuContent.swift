@@ -18,7 +18,8 @@ struct MenuContent {
     private var shortcutItems: [NSMenuItem] {
         let enabled = model.config.shortcuts.enumerated().filter(\.element.isEnabled)
         guard !enabled.isEmpty else { return [Self.note("No shortcuts yet")] }
-        return enabled.map { index, shortcut in item(for: shortcut, problem: model.problems[index]) }
+        let problems = model.problems
+        return enabled.map { index, shortcut in item(for: shortcut, problem: problems[index]) }
     }
 
     private func item(for shortcut: Shortcut, problem: ShortcutProblem?) -> NSMenuItem {

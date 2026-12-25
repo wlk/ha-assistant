@@ -28,10 +28,6 @@ struct ShortcutsPaneTests {
         window = HAAssistantUITests.window(for: pane)
     }
 
-    private var savedNames: [String]? {
-        fixture.saved?.shortcuts.map(\.name)
-    }
-
     @Test("saves each edited field")
     func savesEdits() throws {
         type("Desk lamp", into: pane.editor.nameField, in: window)
@@ -51,7 +47,7 @@ struct ShortcutsPaneTests {
     func addsAndRemoves() {
         startTyping("Typed", into: pane.editor.nameField, in: window)
         pane.add()
-        #expect(savedNames == ["Typed", "Movie", ""])
+        #expect(fixture.savedNames == ["Typed", "Movie", ""])
         #expect(pane.table.selectedRow == 2)
         #expect(pane.editor.nameField.isBeingEdited)
         #expect(pane.editor.nameField.stringValue.isEmpty)
@@ -59,7 +55,7 @@ struct ShortcutsPaneTests {
 
         pane.select(0)
         pane.removeSelected()
-        #expect(savedNames == ["Movie", ""])
+        #expect(fixture.savedNames == ["Movie", ""])
         #expect(pane.editor.nameField.stringValue == "Movie")
         #expect(fixture.hotKeys.registered == ["ctrl+opt+m"])
     }
@@ -73,9 +69,10 @@ struct ShortcutsPaneTests {
 
         pane.removeSelected()
         pane.removeSelected()
-        #expect(savedNames == [])
+        #expect(fixture.savedNames == [])
         #expect(pane.editor.shortcut == nil)
         #expect(!pane.editor.nameField.isEnabled)
+        #expect(!pane.editor.dataView.isEditable)
         #expect(!pane.editor.runButton.isEnabled)
         #expect(!pane.addRemoveControl.isEnabled(forSegment: 1))
     }
@@ -85,17 +82,8 @@ struct ShortcutsPaneTests {
         startTyping("Typed", into: pane.editor.nameField, in: window)
         pane.removeSelected()
         window.makeFirstResponder(nil)
-        #expect(savedNames == ["Movie"])
+        #expect(fixture.savedNames == ["Movie"])
         #expect(pane.editor.nameField.stringValue == "Movie")
-    }
-
-    @Test("without shortcuts the form is locked")
-    func startsEmpty() throws {
-        let pane = ShortcutsPane(model: try ModelFixture().model)
-        pane.loadViewIfNeeded()
-        #expect(!pane.editor.nameField.isEnabled)
-        #expect(!pane.editor.dataView.isEditable)
-        #expect(!pane.addRemoveControl.isEnabled(forSegment: 1))
     }
 
     @Test("marks shortcuts that cannot be used, and only those")
@@ -119,7 +107,7 @@ struct ShortcutsPaneTests {
         #expect(pane.editor.statusNote.isHidden)
 
         typeData("{broken")
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         for isEnabled in [true, false] {
             try pane.clickCheckbox(inRow: 0)
             #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [isEnabled, true])
@@ -177,7 +165,7 @@ struct ShortcutsPaneTests {
         #expect(pane.editor.dataView.isEditable)
         startTyping("Typed", into: pane.editor.nameField, in: window)
         try pressDownArrow(in: pane.table)
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(pane.table.selectedRow == 1)
         #expect(pane.editor.nameField.stringValue == "Movie")
         #expect(pane.editor.recorder.keys == "ctrl+opt+m")
@@ -187,7 +175,7 @@ struct ShortcutsPaneTests {
         startTyping("Again", into: pane.editor.nameField, in: window)
         pane.table.selectRowIndexes([1], byExtendingSelection: false)
         window.makeFirstResponder(nil)
-        #expect(savedNames == ["Again", "Movie"])
+        #expect(fixture.savedNames == ["Again", "Movie"])
         #expect(pane.editor.nameField.stringValue == "Movie")
     }
 
@@ -195,7 +183,7 @@ struct ShortcutsPaneTests {
     func selectsNone() throws {
         startTyping("Typed", into: pane.editor.nameField, in: window)
         pane.table.deselectAll(nil)
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(pane.table.selectedRow == -1)
         #expect(pane.editor.nameField.stringValue.isEmpty)
         #expect(!pane.editor.nameField.isEnabled)
@@ -218,7 +206,7 @@ struct ShortcutsPaneTests {
             #expect(answers.asked == ["Desk"], "\(way)")
             #expect(pane.table.selectedRow == 0, "\(way)")
         }
-        #expect(savedNames == ["Desk", "Movie"])
+        #expect(fixture.savedNames == ["Desk", "Movie"])
         #expect(pane.editor.dataView.string == "{broken")
         #expect(window.firstResponder === pane.editor.dataView)
     }
@@ -241,7 +229,7 @@ struct ShortcutsPaneTests {
         typeData("{broken")
         pane.add()
         #expect(answers.asked == ["Untitled shortcut"])
-        #expect(savedNames == ["Desk", "Movie", "", ""])
+        #expect(fixture.savedNames == ["Desk", "Movie", "", ""])
         #expect(pane.editor.dataView.string.isEmpty)
         #expect(pane.editor.dataError == nil)
     }

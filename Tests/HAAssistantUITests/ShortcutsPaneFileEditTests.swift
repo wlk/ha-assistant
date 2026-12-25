@@ -20,10 +20,6 @@ struct ShortcutsPaneFileEditTests {
         window = HAAssistantUITests.window(for: pane)
     }
 
-    private var savedNames: [String]? {
-        fixture.saved?.shortcuts.map(\.name)
-    }
-
     private func leaveField(noticedFirst: Bool) {
         if noticedFirst { fixture.model.reload() }
         window.makeFirstResponder(nil)
@@ -38,7 +34,7 @@ struct ShortcutsPaneFileEditTests {
         #expect(pane.editor.nameField.isBeingEdited)
         #expect(pane.table.selectedRow == (noticedFirst ? 1 : 0))
         leaveField(noticedFirst: noticedFirst)
-        #expect(savedNames == ["New", "Typed", "Movie"])
+        #expect(fixture.savedNames == ["New", "Typed", "Movie"])
         #expect(fixture.saved?.shortcuts.map(\.keys) == ["ctrl+f1", "ctrl+opt+l", "ctrl+opt+m"])
         #expect(pane.table.selectedRow == 1)
         #expect(pane.editor.nameField.stringValue == "Typed")
@@ -78,7 +74,7 @@ struct ShortcutsPaneFileEditTests {
         }
         leaveField(noticedFirst: noticedFirst)
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
-        #expect(savedNames == ["Desk", "Movie"])
+        #expect(fixture.savedNames == ["Desk", "Movie"])
         #expect(pane.editor.nameField.stringValue == "Desk")
         #expect(pane.editor.actionField.stringValue == "light.turn_off")
     }
@@ -112,7 +108,7 @@ struct ShortcutsPaneFileEditTests {
         // Desk moves from the second place to the first.
         try fixture.editFile { $0.setting(\.shortcuts, to: $0.shortcuts.dropFirst() + [added]) }
         pane.removeSelected()
-        #expect(savedNames == ["Movie", "New"])
+        #expect(fixture.savedNames == ["Movie", "New"])
     }
 
     @Test("removing or switching off a shortcut that was just changed in the file does nothing, and says so")
@@ -124,12 +120,12 @@ struct ShortcutsPaneFileEditTests {
         }
         try rename(to: "First")
         pane.removeSelected()
-        #expect(savedNames == ["First", "First"])
+        #expect(fixture.savedNames == ["First", "First"])
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
 
         try rename(to: "Second")
         try pane.clickCheckbox(inRow: 1)
-        #expect(savedNames == ["Second", "Second"])
+        #expect(fixture.savedNames == ["Second", "Second"])
         #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [true, true])
         #expect(pane.editor.statusNote.stringValue.contains("was not saved"))
     }
@@ -188,7 +184,7 @@ struct ShortcutsPaneFileEditTests {
                 \.shortcuts, to: [config.shortcuts[0].setting(\.name, to: "Typed"), config.shortcuts[1]])
         }
         leaveField(noticedFirst: true)
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(pane.editor.statusNote.isHidden)
     }
 }

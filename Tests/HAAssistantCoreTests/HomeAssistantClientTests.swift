@@ -247,18 +247,6 @@ struct HomeAssistantClientTests {
         #expect(catalog.entities(for: "") == ["light.a", "lighthouse.x", "switch.b"])
     }
 
-    @Test(
-        "addresses stay out of messages that others may read, because they can contain secrets",
-        arguments: [
-            HomeAssistantError.invalidAddress("https://me:hunter2@ha.test"),
-            .redirected(to: "https://login.test/?session=hunter2"),
-        ])
-    func discreetMessages(error: HomeAssistantError) {
-        #expect(error.localizedDescription.contains("hunter2"))
-        #expect(!error.discreetDescription.contains("hunter2"))
-        #expect(!error.discreetDescription.contains("://"))
-    }
-
     @Test("every error has a message of its own, and only addresses are left out where others may read along")
     func errorsAreReadable() {
         let errors: [HomeAssistantError] = [
@@ -277,5 +265,14 @@ struct HomeAssistantClientTests {
         #expect(HomeAssistantError.noAnswer.localizedDescription.contains("may have run"))
         let shortened = errors.filter { $0.discreetDescription != $0.localizedDescription }
         #expect(shortened == [.invalidAddress("x"), .redirected(to: "x")])
+        // Addresses can contain secrets, so they stay out of messages that others may read.
+        for error in [
+            HomeAssistantError.invalidAddress("https://me:hunter2@ha.test"),
+            .redirected(to: "https://login.test/?session=hunter2"),
+        ] {
+            #expect(error.localizedDescription.contains("hunter2"))
+            #expect(!error.discreetDescription.contains("hunter2"))
+            #expect(!error.discreetDescription.contains("://"))
+        }
     }
 }

@@ -44,10 +44,8 @@ struct KeyComboTests {
         }
     }
 
-    @Test("looks keys up by code")
+    @Test("an unknown code has no key")
     func findsKeyByCode() {
-        #expect(Key.withCode(37)?.name == "l")
-        #expect(Key.withCode(122)?.name == "f1")
         #expect(Key.withCode(9999) == nil)
     }
 

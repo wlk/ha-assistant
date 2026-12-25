@@ -38,10 +38,6 @@ struct UnsavedEditsTests {
         general = try #require(tabs.tabViewItems.first?.viewController as? GeneralPane)
     }
 
-    private var savedNames: [String]? {
-        fixture.saved?.shortcuts.map(\.name)
-    }
-
     private func typeAddress(_ text: String) {
         tabs.selectedTabViewItemIndex = 0
         type(text, into: general.addressField, in: window)
@@ -71,7 +67,7 @@ struct UnsavedEditsTests {
 
         try fixture.folder.setLocked(false)
         typeName("Typed")
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(fixture.saved?.server == ServerConfig(url: "https://typed.test", token: "new-token"))
         #expect(fixture.saved?.launchAtLogin == true)
         #expect(general.addressField.stringValue == "https://typed.test")
@@ -113,7 +109,7 @@ struct UnsavedEditsTests {
 
         try fixture.folder.setLocked(false)
         type("light.turn_on", into: shortcuts.editor.actionField, in: window)
-        #expect(savedNames == ["First", "Second"])
+        #expect(fixture.savedNames == ["First", "Second"])
         #expect(fixture.saved?.shortcuts.map(\.action) == ["light.turn_on", "scene.turn_on"])
         #expect(fixture.saved?.shortcuts.map(\.entityIDs) == [["light.kitchen"], ["scene.movie"]])
         expectNoWarning()
@@ -131,7 +127,7 @@ struct UnsavedEditsTests {
             try shortcuts.clickCheckbox(inRow: 0)
             #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
         }
-        #expect(savedNames == (isAdding ? ["Typed", "Movie", ""] : ["Typed", "Movie"]))
+        #expect(fixture.savedNames == (isAdding ? ["Typed", "Movie", ""] : ["Typed", "Movie"]))
     }
 
     @Test("a shortcut that was switched off in the list stays off when it is edited in the form")
@@ -143,7 +139,7 @@ struct UnsavedEditsTests {
         #expect(shortcuts.editor.shortcut?.isEnabled == false)
         try fixture.folder.setLocked(false)
         #expect(controller.windowShouldClose(window))
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(fixture.saved?.shortcuts.map(\.isEnabled) == [false, true])
     }
 
@@ -157,14 +153,14 @@ struct UnsavedEditsTests {
         #expect(shortcuts.editor.entityField.stringValue == "light.typed")
         try fixture.folder.setLocked(false)
         typeAddress("http://typed.test")
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         expectNoWarning()
 
         try fixture.folder.setLocked(true)
         typeName("Again")
         try fixture.folder.setLocked(false)
         shortcuts.removeSelected()
-        #expect(savedNames == ["Movie"])
+        #expect(fixture.savedNames == ["Movie"])
         #expect(shortcuts.editor.nameField.stringValue == "Movie")
         expectNoWarning()
     }
@@ -195,7 +191,7 @@ struct UnsavedEditsTests {
         typeName("Typed")
         try fixture.folder.setLocked(false)
         #expect(controller.windowShouldClose(window))
-        #expect(savedNames == ["Typed", "Movie"])
+        #expect(fixture.savedNames == ["Typed", "Movie"])
         #expect(answers.reasons.isEmpty)
     }
 

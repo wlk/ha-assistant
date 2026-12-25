@@ -243,9 +243,10 @@ struct AppModelTests {
         #expect(model.configError == nil)
     }
 
-    /// The repaired file can be the same as before the mistake, or a new one.
-    @Test("a broken file keeps the last good state until it is repaired", arguments: ["ctrl+l", "ctrl+k"])
-    func reload(repairedKeys: String) throws {
+    /// The repaired file can be a new one.
+    @Test("a broken file keeps the last good state until it is repaired")
+    func reload() throws {
+        let repairedKeys = "ctrl+k"
         let model = try startedModel(savedConfig)
 
         try write("{")

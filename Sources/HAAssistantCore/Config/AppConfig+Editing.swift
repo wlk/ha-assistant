@@ -27,13 +27,16 @@ extension AppConfig {
     }
 
     public func removing(_ reference: ShortcutReference) -> AppConfig {
-        let position = index(of: reference)
-        return setting(\.shortcuts, to: shortcuts.enumerated().filter { $0.offset != position }.map(\.element))
+        guard let position = index(of: reference) else { return self }
+        var copy = shortcuts
+        copy.remove(at: position)
+        return setting(\.shortcuts, to: copy)
     }
 
     public func replacing(_ reference: ShortcutReference, with shortcut: Shortcut) -> AppConfig {
-        let position = index(of: reference)
-        return setting(
-            \.shortcuts, to: shortcuts.enumerated().map { $0.offset == position ? shortcut : $0.element })
+        guard let position = index(of: reference) else { return self }
+        var copy = shortcuts
+        copy[position] = shortcut
+        return setting(\.shortcuts, to: copy)
     }
 }

@@ -15,17 +15,23 @@ public struct Instance: Equatable, Sendable, Decodable {
 public struct Catalog: Sendable {
     public let actions: [String]
     let entities: [String]
+    private let byDomain: [String: [String]]
 
     public init(actions: [String], entities: [String]) {
         self.actions = actions
         self.entities = entities
+        var byDomain: [String: [String]] = [:]
+        for entity in entities {
+            // Only entities with a domain can match one. A bare name matches nothing.
+            guard let dot = entity.firstIndex(of: ".") else { continue }
+            byDomain[String(entity[..<dot]), default: []].append(entity)
+        }
+        self.byDomain = byDomain
     }
 
     /// Entities that share the action's domain, or all of them if none does.
     public func entities(for action: String) -> [String] {
-        let domain = action.prefix { $0 != "." }
-        let matching = entities.filter { $0.hasPrefix("\(domain).") }
-        return matching.isEmpty ? entities : matching
+        byDomain[String(action.prefix { $0 != "." })] ?? entities
     }
 }
 

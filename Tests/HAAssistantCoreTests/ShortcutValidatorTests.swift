@@ -7,7 +7,7 @@ struct ShortcutValidatorTests {
     private let good = Shortcut(name: "Good", keys: "ctrl+l", action: "light.toggle", entityIDs: ["light.a"])
 
     private func problem(_ shortcut: Shortcut) -> ShortcutProblem? {
-        ShortcutValidator.problems(in: [shortcut])[0]
+        ShortcutValidator.validate([shortcut]).problems[0]
     }
 
     @Test("accepts a complete shortcut")
@@ -30,21 +30,21 @@ struct ShortcutValidatorTests {
     @Test("the first shortcut keeps contested keys, later ones are flagged")
     func findsDuplicates() {
         let second = good.setting(\.name, to: "Second").setting(\.keys, to: "control + L")
-        let problems = ShortcutValidator.problems(in: [good, second])
+        let problems = ShortcutValidator.validate([good, second]).problems
         #expect(problems == [1: .duplicateKeys(usedBy: "Good")])
     }
 
     @Test("disabled shortcuts do not occupy their keys and are not in conflict")
     func disabledDoesNotConflict() {
         let disabled = good.setting(\.isEnabled, to: false)
-        #expect(ShortcutValidator.problems(in: [disabled, good]).isEmpty)
-        #expect(ShortcutValidator.problems(in: [good, disabled]).isEmpty)
+        #expect(ShortcutValidator.validate([disabled, good]).problems.isEmpty)
+        #expect(ShortcutValidator.validate([good, disabled]).problems.isEmpty)
     }
 
     @Test("an unusable shortcut does not occupy its keys")
     func brokenDoesNotConflict() {
         let broken = good.setting(\.action, to: "")
-        #expect(ShortcutValidator.problems(in: [broken, good]) == [0: .missingAction])
+        #expect(ShortcutValidator.validate([broken, good]).problems == [0: .missingAction])
     }
 
     @Test("every problem has its own message")
