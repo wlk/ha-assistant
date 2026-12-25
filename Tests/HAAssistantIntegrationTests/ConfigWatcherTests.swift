@@ -1,15 +1,12 @@
 import Foundation
-import HAAssistantCore
 import TestSupport
 import Testing
+
+@testable import HAAssistantCore
 
 @MainActor
 @Suite("Watching the config file")
 struct ConfigWatcherTests {
-    private final class Counter {
-        var value = 0
-    }
-
     private let folder: TemporaryDirectory
     private let file: URL
     private let changes = Counter()

@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 
 extension Key {
-    public static let all: [Key] = characters + functions + specials + keypad
+    static let all: [Key] = characters + functions + specials + keypad
 
     /// Spellings accepted in the config file besides the canonical name.
     static let aliases: [String: String] = [

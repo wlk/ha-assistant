@@ -74,10 +74,6 @@ extension SettingsWindowController {
     }
 }
 
-final class Counter {
-    var value = 0
-}
-
 /// Stands in for the sounds of macOS, so tests stay quiet.
 final class FakeSounds: SoundPlaying {
     var names = ["Glass", "Hero"]
@@ -108,6 +104,10 @@ final class ModelFixture {
     /// What a restart would load.
     var saved: AppConfig? {
         try? ConfigStore(fileURL: model.configFileURL).load()
+    }
+
+    var savedNames: [String]? {
+        saved?.shortcuts.map(\.name)
     }
 
     /// Changes the file the way another program would. The app does not know yet.

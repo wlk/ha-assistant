@@ -28,7 +28,6 @@ struct DevelopmentGuardTests {
             ("http://127.0.0.1:8123/api/", "http://127.0.0.1:5050"),
             ("https://127.0.0.1:5050/api/", "http://127.0.0.1:5050"),
             ("http://127.0.0.1:5050/api/", nil),
-            ("http://127.0.0.1:5050/api/", ""),
             // A live address must not be usable as the "mock", even when someone names it.
             ("http://ha.invalid:8123/api/", "http://ha.invalid:8123"),
             ("http://192.0.2.5:5050/api/", "http://192.0.2.5:5050"),

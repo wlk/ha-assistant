@@ -29,20 +29,26 @@ public enum ShortcutProblem: Error, Equatable {
 
 enum ShortcutValidator {
     /// Finds the first problem of each shortcut, keyed by position. Usable shortcuts are absent.
-    static func problems(in shortcuts: [Shortcut]) -> [Int: ShortcutProblem] {
+    ///
+    /// Also returns the parsed keys of the usable ones, so registering them does not parse them again.
+    static func validate(
+        _ shortcuts: [Shortcut]
+    ) -> (problems: [Int: ShortcutProblem], combos: [Int: KeyCombo]) {
         var owners: [KeyCombo: String] = [:]
         var problems: [Int: ShortcutProblem] = [:]
+        var combos: [Int: KeyCombo] = [:]
         for (index, shortcut) in shortcuts.enumerated() {
             do throws(ShortcutProblem) {
                 let combo = try check(shortcut)
                 guard shortcut.isEnabled else { continue }
                 if let owner = owners[combo] { throw .duplicateKeys(usedBy: owner) }
                 owners[combo] = shortcut.title
+                combos[index] = combo
             } catch {
                 problems[index] = error
             }
         }
-        return problems
+        return (problems, combos)
     }
 
     /// Checks a shortcut on its own.

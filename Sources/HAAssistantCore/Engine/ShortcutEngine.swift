@@ -18,6 +18,7 @@ final class ShortcutEngine {
     private let onTrigger: @MainActor (Shortcut) -> Void
     private var shortcuts: [Shortcut] = []
     private var invalid: [Int: ShortcutProblem] = [:]
+    private var combos: [Int: KeyCombo] = [:]
     private var refused: [Int: ShortcutProblem] = [:]
     private var pauseReasons: Set<PauseReason> = []
 
@@ -29,7 +30,9 @@ final class ShortcutEngine {
     /// Replaces all shortcuts. Those with a problem are skipped, the others keep working.
     func apply(_ shortcuts: [Shortcut]) {
         self.shortcuts = shortcuts
-        invalid = ShortcutValidator.problems(in: shortcuts)
+        let validated = ShortcutValidator.validate(shortcuts)
+        invalid = validated.problems
+        combos = validated.combos
         refused = [:]
         refresh()
     }
@@ -50,15 +53,16 @@ final class ShortcutEngine {
         hotKeys.unregisterAll()
         guard pauseReasons.isEmpty else { return }
 
-        let usable = shortcuts.enumerated().filter { $0.element.isEnabled && invalid[$0.offset] == nil }
-        refused = usable.reduce(into: [:]) { refused, entry in
-            refused[entry.offset] = register(entry.element)
+        refused = [:]
+        // Only enabled, usable shortcuts have a parsed combo. The rest are skipped here.
+        for (index, shortcut) in shortcuts.enumerated() {
+            guard let combo = combos[index] else { continue }
+            if let problem = register(shortcut, combo: combo) { refused[index] = problem }
         }
     }
 
-    private func register(_ shortcut: Shortcut) -> ShortcutProblem? {
+    private func register(_ shortcut: Shortcut, combo: KeyCombo) -> ShortcutProblem? {
         do throws(HotKeyError) {
-            guard let combo = try? KeyCombo(parsing: shortcut.keys) else { return nil }
             try hotKeys.register(combo) { [onTrigger] in onTrigger(shortcut) }
             return nil
         } catch {

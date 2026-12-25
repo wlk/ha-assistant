@@ -15,6 +15,6 @@ struct ReadmeTests {
 
         let config = try AppConfig.decode(from: Data(example.utf8))
         #expect(config.shortcuts.count > 1)
-        #expect(ShortcutValidator.problems(in: config.shortcuts).isEmpty)
+        #expect(ShortcutValidator.validate(config.shortcuts).problems.isEmpty)
     }
 }

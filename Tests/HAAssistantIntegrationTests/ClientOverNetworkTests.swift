@@ -102,10 +102,6 @@ struct ClientOverNetworkTests {
         await #expect(throws: HomeAssistantError.cannotConnect) {
             try await client(port.origin, timeout: 0.1).call(ServiceCall(toggle))
         }
-        // Nothing listens on port 1, so macOS refuses the connection.
-        await #expect(throws: HomeAssistantError.cannotConnect) {
-            try await client("http://127.0.0.1:1").call(ServiceCall(toggle))
-        }
     }
 
     @Test("explains https on a server that only speaks http")

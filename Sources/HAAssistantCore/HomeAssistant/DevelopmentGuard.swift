@@ -29,7 +29,7 @@ struct GuardedTransport: HTTPTransport {
 public enum DefaultTransport {
     /// Names the mock server, for example `http://127.0.0.1:5050`. When set, even a release build talks to
     /// nothing else, so the finished app can be tried out safely.
-    public static let mockServerVariable = "HA_ASSISTANT_MOCK_SERVER"
+    static let mockServerVariable = "HA_ASSISTANT_MOCK_SERVER"
 
     public static func make(
         environment: [String: String] = ProcessInfo.processInfo.environment

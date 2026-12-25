@@ -6,6 +6,13 @@ public struct ServerAddress: Sendable {
     private let host: String
     private let port: Int?
 
+    /// For example `http://homeassistant.local:8123`.
+    let origin: String
+    /// The server runs on this Mac.
+    let isLoopback: Bool
+    /// Home Assistant's usual port.
+    let isStandardPort: Bool
+
     public init(parsing text: String) throws(HomeAssistantError) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
@@ -19,12 +26,9 @@ public struct ServerAddress: Sendable {
         self.scheme = scheme
         self.host = host
         self.port = components.port
-    }
-
-    /// For example `http://homeassistant.local:8123`.
-    var origin: String {
-        let suffix = port.map { ":\($0)" } ?? ""
-        return "\(scheme)://\(host)\(suffix)"
+        self.origin = "\(scheme)://\(host)\(port.map { ":\($0)" } ?? "")"
+        self.isLoopback = ["localhost", "127.0.0.1", "[::1]"].contains(host)
+        self.isStandardPort = port == 8123
     }
 
     /// - Parameter path: absolute path made of URL-safe characters.
@@ -37,15 +41,5 @@ public struct ServerAddress: Sendable {
 
     public var isEncrypted: Bool {
         scheme == "https"
-    }
-
-    /// The server runs on this Mac.
-    var isLoopback: Bool {
-        ["localhost", "127.0.0.1", "[::1]"].contains(host)
-    }
-
-    /// Home Assistant's usual port.
-    var isStandardPort: Bool {
-        port == 8123
     }
 }
