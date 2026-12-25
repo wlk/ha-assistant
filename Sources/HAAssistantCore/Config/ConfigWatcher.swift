@@ -40,7 +40,7 @@ public final class ConfigWatcher {
         return FSEventStreamStart(stream)
     }
 
-    public func stop() {
+    func stop() {
         guard let stream else { return }
         FSEventStreamStop(stream)
         FSEventStreamInvalidate(stream)

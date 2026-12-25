@@ -1,7 +1,8 @@
 import Foundation
-import HAAssistantCore
 import TestSupport
 import Testing
+
+@testable import HAAssistantCore
 
 @MainActor
 @Suite("Watching the config file")

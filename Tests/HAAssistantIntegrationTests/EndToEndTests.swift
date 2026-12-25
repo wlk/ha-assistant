@@ -1,9 +1,9 @@
 import AppKit
-import HAAssistantCore
 import MockHomeAssistant
 import TestSupport
 import Testing
 
+@testable import HAAssistantCore
 @testable import HAAssistantUI
 
 /// The complete app, from the config file to the server. Only the physical key press is simulated.

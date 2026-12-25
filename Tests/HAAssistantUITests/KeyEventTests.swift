@@ -1,8 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
-import HAAssistantCore
 import Testing
 
+@testable import HAAssistantCore
 @testable import HAAssistantUI
 
 @Suite("Keyboard events")
